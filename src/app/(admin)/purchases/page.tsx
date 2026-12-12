@@ -1,0 +1,185 @@
+import Link from "next/link";
+import SheetNotice from "@/components/SheetNotice";
+import StatusBadge from "@/components/StatusBadge";
+import { formatDate, formatMoney, formatTime, isDateKey } from "@/lib/config";
+import { getOrders, isSpent, STATUSES } from "@/lib/sheets";
+import { refreshOrders } from "../actions";
+
+type Search = { q?: string; status?: string; supplier?: string; owner?: string; from?: string; to?: string; page?: string };
+
+const PAGE_SIZE = 100;
+
+export default async function PurchasesPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const sp = await searchParams;
+  const q = (sp.q ?? "").trim().toLowerCase();
+  const status = sp.status ?? "";
+  const supplier = sp.supplier ?? "";
+  const owner = sp.owner ?? "";
+  const from = isDateKey(sp.from) ? sp.from : "";
+  const to = isDateKey(sp.to) ? sp.to : "";
+
+  const { orders, source, error, fetchedAt } = await getOrders();
+  const present = new Set(orders.map((o) => o.status));
+  const statuses = [...STATUSES.filter((s) => present.has(s)), ...[...present].filter((s) => !STATUSES.includes(s)).sort()];
+  const suppliers = [...new Set(orders.map((o) => o.supplier))].sort();
+  const owners = [...new Set(orders.map((o) => o.owner).filter(Boolean))].sort();
+
+  const rows = orders.filter(
+    (o) =>
+      (!q || [o.orderId, o.item, o.supplier, o.category, o.owner].some((f) => f.toLowerCase().includes(q))) &&
+      (!status || o.status === status) &&
+      (!supplier || o.supplier === supplier) &&
+      (!owner || o.owner === owner) &&
+      (!from || (o.date && o.date >= from)) &&
+      (!to || (o.date && o.date <= to)),
+  );
+  const spent = rows.filter(isSpent).reduce((s, o) => s + o.total, 0);
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const page = Math.min(pages, Math.max(1, Number(sp.page) || 1));
+  const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const pageHref = (p: number) => {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(sp)) if (v && k !== "page") params.set(k, String(v));
+    if (p > 1) params.set("page", String(p));
+    const s = params.toString();
+    return `/purchases${s ? `?${s}` : ""}`;
+  };
+  const sheetUrl = process.env.GOOGLE_SHEET_ID
+    ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(process.env.GOOGLE_SHEET_ID)}/edit`
+    : null;
+
+  return (
+    <>
+      <div className="topbar">
+        <div>
+          <h1>Purchases</h1>
+          <p className="subtitle">
+            {source === "sheet" ? "From the Sold Log sheet" : "Sample data"} · updated {formatTime(fetchedAt)}
+          </p>
+        </div>
+        <div style={{ display: "flex", gap: 10 }}>
+          {sheetUrl && (
+            <a className="btn ghost" href={sheetUrl} target="_blank" rel="noreferrer">
+              Open sheet
+            </a>
+          )}
+          <form action={refreshOrders}>
+            <button className="btn">Refresh from Drive</button>
+          </form>
+        </div>
+      </div>
+
+      <SheetNotice source={source} error={error} />
+
+      <form className="filters" method="get">
+        <input className="input" name="q" placeholder="Search order, item, source…" defaultValue={sp.q ?? ""} style={{ width: 240 }} />
+        <select className="input" name="status" defaultValue={status} aria-label="Status">
+          <option value="">All statuses</option>
+          {statuses.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+        <select className="input" name="supplier" defaultValue={supplier} aria-label="Source">
+          <option value="">All sources</option>
+          {suppliers.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+        <select className="input" name="owner" defaultValue={owner} aria-label="In charge">
+          <option value="">Everyone</option>
+          {owners.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+        <input className="input" type="date" name="from" defaultValue={from} aria-label="Purchased from" />
+        <input className="input" type="date" name="to" defaultValue={to} aria-label="Purchased to" />
+        <button className="btn ghost">Apply</button>
+        <a className="btn ghost" href="/purchases">
+          Reset
+        </a>
+      </form>
+
+      <div className="card">
+        <div className="card-head">
+          <h2>
+            {rows.length.toLocaleString("en-US")} item{rows.length === 1 ? "" : "s"}
+          </h2>
+          <span className="hint">Product cost {formatMoney(spent)} (excl. to buy / out of stock)</span>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>Purchased</th>
+                <th>Sold</th>
+                <th>Item</th>
+                <th>Category</th>
+                <th>Source</th>
+                <th>In charge</th>
+                <th className="num">Cost</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.length === 0 && (
+                <tr>
+                  <td colSpan={9} className="empty">
+                    No purchases match these filters.
+                  </td>
+                </tr>
+              )}
+              {shown.map((o, i) => (
+                <tr key={`${o.orderId}-${i}`}>
+                  <td style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{o.orderId}</td>
+                  <td className="muted" style={{ whiteSpace: "nowrap" }}>
+                    {o.date ? formatDate(o.date) : "—"}
+                  </td>
+                  <td className="muted" style={{ whiteSpace: "nowrap" }}>
+                    {o.soldDate ? formatDate(o.soldDate) : "—"}
+                  </td>
+                  <td>
+                    {o.url ? (
+                      <a href={o.url} target="_blank" rel="noreferrer" style={{ textDecoration: "underline", textDecorationColor: "var(--lav-300)" }}>
+                        {o.item}
+                      </a>
+                    ) : (
+                      o.item
+                    )}
+                  </td>
+                  <td className="muted">{o.category}</td>
+                  <td>{o.supplier}</td>
+                  <td className="muted">{o.owner || "—"}</td>
+                  <td className="num" style={{ fontWeight: 700 }}>
+                    {o.total ? formatMoney(o.total) : "—"}
+                  </td>
+                  <td>
+                    <StatusBadge status={o.status} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {pages > 1 && (
+          <div className="filters" style={{ justifyContent: "flex-end", margin: "16px 0 0" }}>
+            {page > 1 && (
+              <Link className="btn ghost sm" href={pageHref(page - 1)}>
+                ← Previous
+              </Link>
+            )}
+            <span className="muted" style={{ fontSize: 13 }}>
+              Page {page} of {pages}
+            </span>
+            {page < pages && (
+              <Link className="btn ghost sm" href={pageHref(page + 1)}>
+                Next →
+              </Link>
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,306 @@
+.page {
+  min-height: 100vh;
+  padding: 32px clamp(16px, 4vw, 56px) 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 32px;
+  flex-wrap: wrap;
+}
+
+.eyebrow {
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--lav-700);
+}
+
+.date {
+  font-size: clamp(26px, 4vw, 40px);
+  margin-top: 6px;
+}
+
+.sub {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+
+.panel {
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  border: 1px solid rgba(220, 214, 245, 0.7);
+  padding: clamp(20px, 3vw, 32px);
+}
+
+.panelTitle {
+  font-size: 22px;
+}
+
+.names {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: white;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
+}
+
+.name:hover,
+.name:focus-visible {
+  border-color: var(--lav-300);
+  box-shadow: 0 6px 18px rgba(132, 112, 201, 0.15);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.avatar,
+.avatarLg {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 800;
+  color: var(--lav-700);
+  background: linear-gradient(135deg, var(--blue-100), var(--lav-200));
+  flex: none;
+}
+
+.avatar {
+  width: 46px;
+  height: 46px;
+  font-size: 15px;
+}
+
+.avatarLg {
+  width: 60px;
+  height: 60px;
+  font-size: 20px;
+}
+
+.nameText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nameText strong {
+  font-size: 16px;
+}
+
+.nameText span {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.dot {
+  margin-left: auto;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.in {
+  background: var(--good);
+  box-shadow: 0 0 0 4px var(--good-bg);
+}
+
+.out {
+  background: #c9c5dc;
+}
+
+.absent {
+  background: var(--warn);
+  box-shadow: 0 0 0 4px var(--warn-bg);
+}
+
+.pinForm {
+  max-width: 420px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.pinDots {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+}
+
+.pinDots span {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--lav-300);
+}
+
+.pinDots .filled {
+  background: var(--lav-500);
+  border-color: var(--lav-500);
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.key {
+  height: 64px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #ffffff, var(--blue-50));
+  font: inherit;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.key:active {
+  background: var(--lav-100);
+}
+
+.keyAlt {
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.action {
+  flex: 1 1 140px;
+  height: 58px;
+  border: none;
+  border-radius: 18px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  color: white;
+  cursor: pointer;
+}
+
+.action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.actionIn {
+  background: linear-gradient(135deg, #5aa9db, #4a93c9);
+}
+
+.actionOut {
+  background: linear-gradient(135deg, #9a84d6, #8470c9);
+}
+
+.actionAbsent {
+  background: linear-gradient(135deg, #b9a5e8, #8470c9);
+}
+
+.linkBtn,
+.back {
+  background: none;
+  border: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--lav-700);
+  cursor: pointer;
+  padding: 8px;
+}
+
+.back {
+  color: var(--ink-3);
+  align-self: center;
+}
+
+.absentBox,
+.absent {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.kind {
+  padding: 12px 6px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: white;
+  font: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.kindOn {
+  border-color: var(--lav-500);
+  background: var(--lav-100);
+  color: var(--lav-700);
+}
+
+.note {
+  font: inherit;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
+
+.message {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ok {
+  background: var(--good-bg);
+  color: var(--good);
+}
+
+.err {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
