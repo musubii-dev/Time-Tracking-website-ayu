@@ -25,20 +25,28 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const owners = [...new Set(orders.map((o) => o.owner).filter(Boolean))].sort();
   if (orders.some((o) => !o.owner)) owners.push(UNASSIGNED);
 
-  const rows = orders.filter(
-    (o) =>
-      (!q || [o.orderId, o.item, o.supplier, o.category, o.owner].some((f) => f.toLowerCase().includes(q))) &&
-      (!status || o.status === status) &&
-      (!supplier || o.supplier === supplier) &&
-      (!owner || (owner === UNASSIGNED ? !o.owner : o.owner === owner)) &&
-      (!from || (o.date && o.date >= from)) &&
-      (!to || (o.date && o.date <= to)),
-  );
+  const matchesOthers = (o: (typeof orders)[number]) =>
+    (!q || [o.orderId, o.item, o.supplier, o.category, o.owner].some((f) => f.toLowerCase().includes(q))) &&
+    (!supplier || o.supplier === supplier) &&
+    (!owner || (owner === UNASSIGNED ? !o.owner : o.owner === owner)) &&
+    (!from || (o.date && o.date >= from)) &&
+    (!to || (o.date && o.date <= to));
+  const base = orders.filter(matchesOthers);
+  const statusCount = new Map<string, number>();
+  for (const o of base) statusCount.set(o.status, (statusCount.get(o.status) ?? 0) + 1);
+  const rows = status ? base.filter((o) => o.status === status) : base;
   const spent = rows.filter(isSpent).reduce((s, o) => s + o.total, 0);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Number(sp.page) || 1));
   const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  const statusHref = (st: string) => {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(sp)) if (v && k !== "page" && k !== "status") params.set(k, String(v));
+    if (st) params.set("status", st);
+    const s = params.toString();
+    return `/purchases${s ? `?${s}` : ""}`;
+  };
   const pageHref = (p: number) => {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(sp)) if (v && k !== "page") params.set(k, String(v));
@@ -56,7 +64,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
         <div>
           <h1>Purchases</h1>
           <p className="subtitle">
-            {source === "sheet" ? "From the Sold Log sheet" : "Sample data"} · updated {formatTime(fetchedAt)}
+            {source === "sheet" ? "Every row of the Sold Log, bought or not" : "Sample data"} · updated {formatTime(fetchedAt)}
           </p>
         </div>
         <div style={{ display: "flex", gap: 10 }}>
@@ -101,12 +109,25 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
         </a>
       </form>
 
+      <nav className="status-chips" aria-label="Status">
+        <Link href={statusHref("")} aria-current={!status ? "page" : undefined}>
+          All <span className="tab-count">{base.length.toLocaleString("en-US")}</span>
+        </Link>
+        {statuses
+          .filter((s) => statusCount.get(s))
+          .map((s) => (
+            <Link key={s} href={statusHref(s)} aria-current={status === s ? "page" : undefined}>
+              {s} <span className="tab-count">{statusCount.get(s)!.toLocaleString("en-US")}</span>
+            </Link>
+          ))}
+      </nav>
+
       <div className="card">
         <div className="card-head">
           <h2>
             {rows.length.toLocaleString("en-US")} item{rows.length === 1 ? "" : "s"}
           </h2>
-          <span className="hint">Product cost {formatMoney(spent)} (excl. to buy / out of stock)</span>
+          <span className="hint">Spent {formatMoney(spent)} on bought items · to buy and out of stock not counted</span>
         </div>
         <div className="table-wrap">
           <table>

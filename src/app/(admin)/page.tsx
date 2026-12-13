@@ -125,7 +125,9 @@ export default async function DashboardPage() {
         <div className="card">
           <div className="card-head">
             <h2>Top sources</h2>
-            <span className="hint">By product cost</span>
+            <Link href="/spend?period=all" className="hint">
+              All sites →
+            </Link>
           </div>
           {suppliers.length === 0 ? (
             <p className="empty">No orders yet</p>
