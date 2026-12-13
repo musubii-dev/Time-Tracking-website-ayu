@@ -1,0 +1,98 @@
+/* Figma "Timer" (white digital clock), node 1:243 — 427 × 203 design units. */
+.wrap {
+  --s: 1;
+  width: calc(427px * var(--s));
+  height: calc(203px * var(--s));
+  position: relative;
+}
+
+.clock {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 427px;
+  height: 203px;
+  transform: scale(var(--s));
+  transform-origin: top left;
+}
+
+.shadow {
+  position: absolute;
+  left: -53px;
+  top: 128px;
+  width: 537.772px;
+  height: 151px;
+  opacity: 0.8;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.frame {
+  position: absolute;
+  left: 0;
+  top: -6px;
+  width: 427px;
+  height: 209px;
+}
+
+/* Baby-blue → lavender tint over the white case; multiply keeps the case's inner shading. */
+.tint {
+  position: absolute;
+  left: 0;
+  top: 1px;
+  width: 427px;
+  height: 195px;
+  border-radius: 30px;
+  background: linear-gradient(120deg, #bfe2f8 0%, #d9cdf6 100%);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.screen {
+  position: absolute;
+  left: 15px;
+  top: 15px;
+  width: 397px;
+  height: 165px;
+}
+
+.screen img {
+  position: absolute;
+  top: -1.82%;
+  bottom: -1.82%;
+  left: -0.76%;
+  right: -0.76%;
+  width: 101.52%;
+  height: 103.64%;
+}
+
+.digits {
+  position: absolute;
+  right: 77px; /* design right edge at x = 350 */
+  top: 94px;
+  transform: translateY(-50%);
+  font-family: var(--font-digital), monospace;
+  font-size: 76px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ghost {
+  color: #262626;
+}
+
+.lit {
+  color: #ffffff;
+  text-shadow: 0 0 6px #0078bc;
+}
+
+.colonOff {
+  color: transparent;
+  text-shadow: none;
+}
+
+@media (max-width: 520px) {
+  .wrap {
+    --s: 0.72;
+  }
+}

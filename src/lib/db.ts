@@ -1,0 +1,66 @@
+import "server-only";
+import { connection } from "next/server";
+import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
+
+/** Tagged-template SQL; values are always sent as parameters. Returns rows. */
+export type Sql = <T = Record<string, unknown>>(strings: TemplateStringsArray, ...values: unknown[]) => Promise<T[]>;
+
+declare global {
+  var __sql: NeonQueryFunction<false, false> | undefined;
+  var __schemaReady: Promise<void> | undefined;
+}
+
+function client(): NeonQueryFunction<false, false> {
+  if (!process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL is not set");
+  }
+  // Neon's HTTPS driver: no connection pool to manage, works anywhere fetch does.
+  globalThis.__sql ??= neon(process.env.DATABASE_URL);
+  return globalThis.__sql;
+}
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS employees (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  pin_hash TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS time_entries (
+  id SERIAL PRIMARY KEY,
+  employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+  clock_in TIMESTAMPTZ NOT NULL,
+  clock_out TIMESTAMPTZ,
+  CHECK (clock_out IS NULL OR clock_out >= clock_in)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS time_entries_one_open
+  ON time_entries (employee_id) WHERE clock_out IS NULL;
+CREATE INDEX IF NOT EXISTS time_entries_clock_in ON time_entries (clock_in);
+CREATE TABLE IF NOT EXISTS absences (
+  id SERIAL PRIMARY KEY,
+  employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+  date DATE NOT NULL,
+  kind TEXT NOT NULL,
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (employee_id, date)
+);
+`;
+
+/** Returns the SQL client, creating tables on first use. */
+export async function db(): Promise<Sql> {
+  await connection(); // database reads happen per request, never at build time
+  const sql = client();
+  if (!globalThis.__schemaReady) {
+    const statements = SCHEMA.split(";").map((q) => q.trim()).filter(Boolean);
+    globalThis.__schemaReady = (async () => {
+      for (const q of statements) await sql.query(q);
+    })();
+    globalThis.__schemaReady.catch(() => {
+      globalThis.__schemaReady = undefined;
+    });
+  }
+  await globalThis.__schemaReady;
+  return sql as unknown as Sql;
+}
