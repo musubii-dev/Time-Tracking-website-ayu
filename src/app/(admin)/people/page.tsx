@@ -1,7 +1,9 @@
 import Link from "next/link";
 import SheetNotice from "@/components/SheetNotice";
 import { dateKey, formatDate, formatMoney } from "@/lib/config";
+import { daysLeft, toBuyItems, urgency, type ToBuyItem } from "@/lib/needToSource";
 import { getOrders, isSpent, UNASSIGNED, type Order } from "@/lib/sheets";
+import { DECISION_LABEL } from "@/lib/sourcing";
 
 const IN_PROGRESS = new Set(["Purchased", "Stocked", "Labeled"]);
 const ISSUES = new Set(["Returned", "Refunded", "Out of stock"]);
@@ -23,9 +25,16 @@ function shiftMonth(month: string, by: number) {
   return d.toISOString().slice(0, 7);
 }
 
-function daysSince(key: string | null, today: string) {
-  if (!key) return null;
-  return Math.round((Date.parse(today) - Date.parse(key)) / 86400000);
+const FLAG_TONE = { cancel: "bad", waiting: "warn", bid: "info", buy: "good" } as const;
+
+function itemBadge(item: ToBuyItem, today: string): { label: string; tone: string } {
+  if (item.decision && item.decision !== "buy") return { label: DECISION_LABEL[item.decision], tone: FLAG_TONE[item.decision] };
+  const left = daysLeft(item, today);
+  if (left !== null && left < 0) return { label: `Overdue ${-left}d`, tone: "bad" };
+  if (left === 0) return { label: "Buy today", tone: "bad" };
+  if (item.decision === "buy") return { label: "Buy", tone: "good" };
+  if (left !== null && left <= 2) return { label: `${left}d left`, tone: "warn" };
+  return { label: left === null ? "To decide" : `${left}d left`, tone: "lav" };
 }
 
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
@@ -39,6 +48,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   });
 
   const { orders, source, error } = await getOrders();
+  const items = await toBuyItems(orders);
 
   const byOwner = new Map<string, Order[]>();
   for (const o of orders) {
@@ -46,23 +56,45 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
     if (!byOwner.has(key)) byOwner.set(key, []);
     byOwner.get(key)!.push(o);
   }
+  // To-buy items follow the website's assignment, which can differ from the sheet.
+  const toBuyBy = new Map<string, ToBuyItem[]>();
+  for (const i of items) {
+    const key = i.assignee || UNASSIGNED;
+    if (!toBuyBy.has(key)) toBuyBy.set(key, []);
+    toBuyBy.get(key)!.push(i);
+    if (!byOwner.has(key)) byOwner.set(key, []);
+  }
 
   const people = [...byOwner.entries()].map(([name, list]) => {
-    const toBuy = list.filter((o) => o.status === "To buy");
+    const toBuy = toBuyBy.get(name) ?? [];
     const inMonth = (o: Order) => (o.date ?? "").startsWith(month);
+    const count = (f: (i: ToBuyItem) => boolean) => toBuy.filter(f).length;
     return {
       name,
       toBuy: toBuy.length,
+      flags: {
+        cancel: count((i) => i.decision === "cancel"),
+        waiting: count((i) => i.decision === "waiting"),
+        bid: count((i) => i.decision === "bid"),
+        new: count((i) => i.decision === null),
+        buy: count((i) => i.decision === "buy"),
+        overdue: count((i) => (daysLeft(i, today) ?? 1) < 0),
+      },
       inProgress: list.filter((o) => IN_PROGRESS.has(o.status)).length,
       shippedMonth: list.filter((o) => o.status === "Shipped" && inMonth(o)).length,
       issuesMonth: list.filter((o) => ISSUES.has(o.status) && inMonth(o)).length,
       boughtMonth: list.filter((o) => isSpent(o) && inMonth(o)).length,
       spendMonth: list.filter((o) => isSpent(o) && inMonth(o)).reduce((s, o) => s + o.total, 0),
-      // Oldest first: sold longest ago and still not bought.
-      waiting: toBuy
+      // Needs attention first: cancel, waiting for buyer, bidding, overdue, then by buy-by date.
+      critical: toBuy
         .slice()
-        .sort((a, b) => (a.soldDate ?? a.date ?? "").localeCompare(b.soldDate ?? b.date ?? ""))
-        .slice(0, 3),
+        .sort(
+          (a, b) =>
+            urgency(a, today) - urgency(b, today) ||
+            (a.o.sourceBy ?? "9999").localeCompare(b.o.sourceBy ?? "9999") ||
+            (a.o.soldDate ?? "").localeCompare(b.o.soldDate ?? ""),
+        )
+        .slice(0, 5),
     };
   });
   people.sort(
@@ -76,6 +108,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
     const p = new URLSearchParams({ owner });
     if (status) p.set("status", status);
     return `/purchases?${p}`;
+  };
+
+  const sourceHref = (name: string, view?: string) => {
+    const p = new URLSearchParams({ who: name === UNASSIGNED ? "general" : name });
+    if (view && view !== "new") p.set("view", view);
+    return `/to-source?${p}`;
   };
 
   return (
@@ -143,39 +181,68 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                 </div>
               </div>
 
-              <div className="owner-waiting">
-                <div className="nav-label" style={{ padding: "0 0 6px" }}>
-                  Waiting longest to be bought
+              <div className="owner-waiting owner-source">
+                <div className="owner-source-head">
+                  <span className="nav-label" style={{ padding: 0 }}>
+                    Need to source · {p.toBuy}
+                  </span>
+                  {p.toBuy > 0 && (
+                    <Link className="hint" href={sourceHref(p.name)}>
+                      Open →
+                    </Link>
+                  )}
                 </div>
-                {p.waiting.length === 0 ? (
+                {p.toBuy === 0 ? (
                   <p className="muted" style={{ margin: 0, fontSize: 13 }}>
                     Nothing to buy. 🎉
                   </p>
                 ) : (
-                  <ul>
-                    {p.waiting.map((o, i) => {
-                      const days = daysSince(o.soldDate ?? o.date, today);
-                      return (
-                        <li key={`${o.orderId}-${i}`}>
-                          <span className="owner-item">
-                            {o.url ? (
-                              <a href={o.url} target="_blank" rel="noreferrer">
-                                {o.item}
-                              </a>
-                            ) : (
-                              o.item
-                            )}
-                          </span>
-                          <span className={`badge ${days !== null && days >= 3 ? "bad" : "warn"}`}>
-                            {days === null ? "—" : days === 0 ? "sold today" : `${days}d`}
-                          </span>
-                          <span className="muted owner-sold">
-                            {o.soldDate ? `sold ${formatDate(o.soldDate)}` : ""}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  <>
+                    <div className="owner-flags">
+                      {(
+                        [
+                          ["cancel", "Cancel", "bad", p.flags.cancel],
+                          ["waiting", "Waiting buyer", "warn", p.flags.waiting],
+                          ["bid", "Bidding", "info", p.flags.bid],
+                          ["new", "To decide", "lav", p.flags.new],
+                          ["buy", "Buy", "good", p.flags.buy],
+                        ] as const
+                      ).map(([view, label, tone, n]) => (
+                        <Link key={view} href={sourceHref(p.name, view)} className={`${tone} ${n ? "" : "zero"}`}>
+                          {label} {n}
+                        </Link>
+                      ))}
+                      {p.flags.overdue > 0 && (
+                        <Link href={sourceHref(p.name, "all")} className="bad">
+                          Overdue {p.flags.overdue}
+                        </Link>
+                      )}
+                    </div>
+                    <ul className="owner-crit">
+                      {p.critical.map((i, n) => {
+                        const b = itemBadge(i, today);
+                        const note = [i.o.sheetNote, i.st?.note].filter(Boolean).join(" · ");
+                        return (
+                          <li key={`${i.o.orderId}-${n}`}>
+                            <span className="owner-item">
+                              {i.o.url ? (
+                                <a href={i.o.url} target="_blank" rel="noreferrer">
+                                  {i.o.item}
+                                </a>
+                              ) : (
+                                i.o.item
+                              )}
+                            </span>
+                            <span className={`badge ${b.tone}`}>{b.label}</span>
+                            <span className="owner-crit-note">
+                              {i.o.sourceBy ? `Buy by ${formatDate(i.o.sourceBy)}` : i.o.soldDate ? `Sold ${formatDate(i.o.soldDate)}` : ""}
+                              {note ? ` · ${note}` : ""}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
                 )}
               </div>
             </article>

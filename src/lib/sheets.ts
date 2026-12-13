@@ -19,7 +19,7 @@ export type Order = {
   sourceBy: string | null; // buy-by deadline, YYYY-MM-DD
   ebayItemId: string;
   jpKeyword: string;
-  sheetNote: string; // text typed where the purchase date goes, e.g. "ask to cancel"
+  sheetNote: string; // note typed in the SKU or Purchase Date cell, e.g. "ask to cancel"
   comment: string;
 };
 
@@ -57,6 +57,7 @@ const FIELDS = {
   ebayItemId: ["ebay item id"],
   comment: ["comment"],
   purchaseDate: ["purchase date"],
+  sku: ["sku"],
   soldDate: ["sold date"],
   supplier: ["ec site", "supplier", "vendor"],
   item: ["identity", "item", "item name"],
@@ -116,6 +117,15 @@ function siteName(v: string): string {
   return (parts.length > 1 ? parts[parts.length - 1] : v).trim();
 }
 
+/** True when a SKU cell holds a typed note ("waiting buyer answer") rather than a shop item id. */
+export function isNoteText(v: string): boolean {
+  const t = v.trim();
+  if (/^(cancel\w*|wait\w*|bid\w*|answer|reply|respon\w*)$/i.test(t)) return true;
+  // Several words with at least one plain word: "ask to cancel" is a note, "z645048784 + m53372919298" is two ids.
+  const words = t.split(/\s+/);
+  return words.length > 1 && words.some((w) => /^[a-z]{2,}$/i.test(w));
+}
+
 function deriveStatus(get: (f: Field) => string): string {
   const explicit = get("status");
   if (explicit) return explicit;
@@ -170,7 +180,9 @@ export function toOrders(rows: string[][], fields: Field[]): Order[] {
       sourceBy: toDateKey(get("sourceBy")),
       ebayItemId: get("ebayItemId"),
       jpKeyword: get("jpItem"),
-      sheetNote: purchaseRaw && !toDateKey(purchaseRaw) ? purchaseRaw : "",
+      sheetNote: [purchaseRaw && !toDateKey(purchaseRaw) ? purchaseRaw : "", isNoteText(get("sku")) ? get("sku") : ""]
+        .filter(Boolean)
+        .join(" · "),
       comment: get("comment"),
     });
   }
@@ -304,7 +316,10 @@ function demoOrders(): Order[] {
       })(),
       ebayItemId: String(386000000000 + Math.floor(rand() * 999999999)),
       jpKeyword: item.split(" - ")[0],
-      sheetNote: status === "To buy" && rand() < 0.2 ? "ask to cancel - out of stock" : "",
+      sheetNote:
+        status === "To buy" && i % 3 === 0
+          ? ["ask to cancel - hard to source", "waiting buyer answer", "bid on Yahoo"][Math.floor((i % 9) / 3)]
+          : "",
       comment: "",
     });
   }
