@@ -46,6 +46,14 @@ CREATE TABLE IF NOT EXISTS absences (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (employee_id, date)
 );
+CREATE TABLE IF NOT EXISTS sourcing (
+  item_key TEXT PRIMARY KEY,
+  decision TEXT CHECK (decision IN ('buy', 'waiting', 'cancel')),
+  assignee TEXT,
+  note TEXT,
+  updated_by TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 `;
 
 /** Returns the SQL client, creating tables on first use. */

@@ -16,7 +16,17 @@ export type Order = {
   status: string;
   url: string | null; // purchase URL
   owner: string; // in charge of
+  sourceBy: string | null; // buy-by deadline, YYYY-MM-DD
+  ebayItemId: string;
+  jpKeyword: string;
+  sheetNote: string; // text typed where the purchase date goes, e.g. "ask to cancel"
+  comment: string;
 };
+
+/** Stable id for one row: an order can hold several items. */
+export function orderKey(o: Pick<Order, "orderId" | "ebayItemId">): string {
+  return `${o.orderId}|${o.ebayItemId}`;
+}
 
 export type OrdersResult = {
   orders: Order[];
@@ -43,6 +53,9 @@ let cache: { at: number; result: OrdersResult } | null = null;
 // Only these columns are fetched, so buyer names and addresses never leave the sheet.
 const FIELDS = {
   orderId: ["order number", "order id", "order no"],
+  sourceBy: ["source by"],
+  ebayItemId: ["ebay item id"],
+  comment: ["comment"],
   purchaseDate: ["purchase date"],
   soldDate: ["sold date"],
   supplier: ["ec site", "supplier", "vendor"],
@@ -140,6 +153,7 @@ export function toOrders(rows: string[][], fields: Field[]): Order[] {
     const orderId = get("orderId");
     if (!orderId) continue;
     const cost = toNumber(get("cost"));
+    const purchaseRaw = get("purchaseDate");
     out.push({
       orderId,
       date: toDateKey(get("purchaseDate")) ?? toDateKey(get("soldDate")),
@@ -153,6 +167,11 @@ export function toOrders(rows: string[][], fields: Field[]): Order[] {
       status: deriveStatus(get),
       url: /^https?:\/\//.test(get("url")) ? get("url") : null,
       owner: get("owner"),
+      sourceBy: toDateKey(get("sourceBy")),
+      ebayItemId: get("ebayItemId"),
+      jpKeyword: get("jpItem"),
+      sheetNote: purchaseRaw && !toDateKey(purchaseRaw) ? purchaseRaw : "",
+      comment: get("comment"),
     });
   }
   return out.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || b.orderId.localeCompare(a.orderId));
@@ -264,7 +283,7 @@ function demoOrders(): Order[] {
     sold.setDate(sold.getDate() - 1 - Math.floor(rand() * 5));
     const [item, category, price] = items[Math.floor(rand() * items.length)];
     const ageDays = (today.getTime() - d.getTime()) / 86400000;
-    const status = ageDays < 2 ? "To buy" : ageDays < 6 ? "Purchased" : statuses[Math.floor(rand() * statuses.length)];
+    const status = ageDays < 9 ? "To buy" : ageDays < 14 ? "Purchased" : statuses[Math.floor(rand() * statuses.length)];
     orders.push({
       orderId: `${10 + Math.floor(rand() * 15)}-1${String(3900 + i)}-${String(10000 + Math.floor(rand() * 89999))}`,
       date: d.toISOString().slice(0, 10),
@@ -277,7 +296,16 @@ function demoOrders(): Order[] {
       total: price,
       status,
       url: null,
-      owner: owners[Math.floor(rand() * owners.length)],
+      owner: status === "To buy" && rand() < 0.3 ? "" : owners[Math.floor(rand() * owners.length)],
+      sourceBy: (() => {
+        const by = new Date(sold);
+        by.setDate(by.getDate() + 4);
+        return by.toISOString().slice(0, 10);
+      })(),
+      ebayItemId: String(386000000000 + Math.floor(rand() * 999999999)),
+      jpKeyword: item.split(" - ")[0],
+      sheetNote: status === "To buy" && rand() < 0.2 ? "ask to cancel - out of stock" : "",
+      comment: "",
     });
   }
   return orders.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
