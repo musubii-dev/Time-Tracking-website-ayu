@@ -1050,3 +1050,41 @@ a.owner-stat:hover {
     width: 100%;
   }
 }
+
+tfoot td {
+  border-top: 2px solid var(--line);
+  border-bottom: none;
+}
+
+.notice.demo {
+  background: var(--warn-bg, #fff4dc);
+  color: var(--warn, #8a5a00);
+  border: 1px solid currentColor;
+}
+
+.status-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.status-chips a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: white;
+  border: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.status-chips a[aria-current="page"] {
+  background: var(--lav-100);
+  border-color: var(--lav-300);
+  color: var(--lav-700);
+}
