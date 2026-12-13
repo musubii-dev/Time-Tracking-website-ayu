@@ -4,8 +4,23 @@ import { db } from "./db";
 /** Cookie holding the name of the person using this browser, for "updated by". */
 export const ACTOR_COOKIE = "pd_actor";
 
-export type Decision = "buy" | "waiting" | "cancel";
-export const DECISIONS: Decision[] = ["buy", "waiting", "cancel"];
+export type Decision = "buy" | "bid" | "waiting" | "cancel";
+export const DECISIONS: Decision[] = ["buy", "bid", "waiting", "cancel"];
+export const DECISION_LABEL: Record<Decision, string> = {
+  buy: "Buy",
+  bid: "Bidding",
+  waiting: "Waiting for buyer",
+  cancel: "Cancel",
+};
+
+/** Reads a decision from a note typed in the sheet ("ask to cancel", "waiting buyer answer", "bid…"). */
+export function sheetDecision(note: string): Decision | null {
+  if (!note) return null;
+  if (/cancel/i.test(note)) return "cancel";
+  if (/wait|answer|reply|respon|ask buyer/i.test(note)) return "waiting";
+  if (/\bbid/i.test(note)) return "bid";
+  return null;
+}
 
 export type SourcingState = {
   decision: Decision | null;

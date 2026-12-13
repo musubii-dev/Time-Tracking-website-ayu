@@ -20,13 +20,15 @@ export type RowData = {
   comment: string;
   sheetOwner: string;
   assigneeValue: string; // "__sheet", "" (General) or a name
-  decision: "buy" | "waiting" | "cancel" | null;
+  decision: "buy" | "bid" | "waiting" | "cancel" | null;
+  fromSheet: boolean;
   note: string;
   updatedLabel: string;
 };
 
 const BUTTONS = [
   { value: "buy", label: "Buy", tone: "good" },
+  { value: "bid", label: "Bidding", tone: "info" },
   { value: "waiting", label: "Wait for buyer", tone: "warn" },
   { value: "cancel", label: "Cancel", tone: "bad" },
 ] as const;
@@ -110,16 +112,17 @@ export default function SourcingRow({ row, people }: { row: RowData; people: str
       <div className="src-actions">
         <div className="src-buttons">
           {BUTTONS.map((b) => {
-            const active = row.decision === b.value;
+            const active = row.decision === b.value && !row.fromSheet;
+            const fromSheet = row.decision === b.value && row.fromSheet;
             return (
               <form action={decide} key={b.value}>
                 <input type="hidden" name="key" value={row.key} />
                 <input type="hidden" name="decision" value={active ? "" : b.value} />
                 <input type="hidden" name="note" value={row.note} />
                 <button
-                  className={`src-btn ${b.tone} ${active ? "on" : ""}`}
+                  className={`src-btn ${b.tone} ${active ? "on" : ""} ${fromSheet ? "sheet" : ""}`}
                   aria-pressed={active}
-                  title={active ? "Click again to clear" : undefined}
+                  title={active ? "Click again to clear" : fromSheet ? "Set by the sheet note; click to confirm" : undefined}
                 >
                   {b.label}
                 </button>
@@ -133,7 +136,7 @@ export default function SourcingRow({ row, people }: { row: RowData; people: str
         {noteOpen && (
           <form action={decide} className="src-note-form" onSubmit={() => setNoteOpen(false)}>
             <input type="hidden" name="key" value={row.key} />
-            <input type="hidden" name="decision" value={row.decision ?? ""} />
+            <input type="hidden" name="decision" value={row.fromSheet ? "" : (row.decision ?? "")} />
             <input
               className="input"
               name="note"

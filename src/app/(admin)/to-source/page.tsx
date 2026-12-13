@@ -2,8 +2,9 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import SheetNotice from "@/components/SheetNotice";
 import { dateKey, formatDate, formatMoney, TIMEZONE } from "@/lib/config";
+import { toBuyItems } from "@/lib/needToSource";
 import { getOrders, orderKey, UNASSIGNED } from "@/lib/sheets";
-import { ACTOR_COOKIE, sourcingStates, type Decision } from "@/lib/sourcing";
+import { ACTOR_COOKIE, DECISION_LABEL } from "@/lib/sourcing";
 import { listEmployees } from "@/lib/time";
 import ActorPicker from "./ActorPicker";
 import SourcingRow, { type RowData } from "./SourcingRow";
@@ -13,12 +14,12 @@ const ALL = "all";
 const VIEWS = [
   { value: "new", label: "To decide" },
   { value: "buy", label: "Buy" },
+  { value: "bid", label: "Bidding" },
   { value: "waiting", label: "Waiting for buyer" },
   { value: "cancel", label: "Cancel" },
   { value: "all", label: "All" },
 ] as const;
 type View = (typeof VIEWS)[number]["value"];
-const DECISION_LABEL: Record<Decision, string> = { buy: "Buy", waiting: "Waiting for buyer", cancel: "Cancel" };
 
 function daysBetween(from: string, to: string) {
   return Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
@@ -35,14 +36,7 @@ export default async function ToSourcePage({
   const actor = store.get(ACTOR_COOKIE)?.value ?? "";
 
   const [{ orders, source, error }, employees] = await Promise.all([getOrders(), listEmployees()]);
-  const toBuy = orders.filter((o) => o.status === "To buy");
-  const states = await sourcingStates(toBuy.map(orderKey));
-
-  const items = toBuy.map((o) => {
-    const st = states.get(orderKey(o));
-    const assignee = st && st.assignee !== null ? st.assignee : o.owner;
-    return { o, st, assignee, decision: st?.decision ?? null };
-  });
+  const items = await toBuyItems(orders);
 
   const people = [
     ...new Set([
@@ -87,7 +81,7 @@ export default async function ToSourcePage({
     hour12: false,
   });
 
-  const rows: RowData[] = shown.map(({ o, st, decision }) => {
+  const rows: RowData[] = shown.map(({ o, st, decision, fromSheet }) => {
     let deadlineLabel = "";
     let deadlineTone: RowData["deadlineTone"] = "";
     if (o.sourceBy) {
@@ -115,10 +109,13 @@ export default async function ToSourcePage({
       sheetOwner: o.owner,
       assigneeValue: st && st.assignee !== null ? st.assignee : "__sheet",
       decision,
+      fromSheet,
       note: st?.note ?? "",
-      updatedLabel: st
-        ? `${decision ? DECISION_LABEL[decision] : "Updated"} by ${st.updatedBy ?? "—"} · ${stamp.format(st.updatedAt)}`
-        : "",
+      updatedLabel: fromSheet
+        ? `${DECISION_LABEL[decision!]} · from the sheet note`
+        : st
+          ? `${decision ? DECISION_LABEL[decision] : "Updated"} by ${st.updatedBy ?? "—"} · ${stamp.format(st.updatedAt)}`
+          : "",
     };
   });
 
@@ -137,7 +134,8 @@ export default async function ToSourcePage({
         <div>
           <h1>Need to source</h1>
           <p className="subtitle">
-            Sold items not bought yet (Sourced unticked in the sheet). An item leaves this list once Sourced is ticked.
+            Sold items not bought yet (Sourced unticked in the sheet). Notes typed in the SKU column such as “ask to cancel”,
+            “waiting buyer answer” or “bid” sort items into Cancel, Waiting and Bidding automatically.
           </p>
         </div>
         <ActorPicker actor={actor} people={people} />

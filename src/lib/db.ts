@@ -48,12 +48,14 @@ CREATE TABLE IF NOT EXISTS absences (
 );
 CREATE TABLE IF NOT EXISTS sourcing (
   item_key TEXT PRIMARY KEY,
-  decision TEXT CHECK (decision IN ('buy', 'waiting', 'cancel')),
+  decision TEXT,
   assignee TEXT,
   note TEXT,
   updated_by TEXT,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE sourcing DROP CONSTRAINT IF EXISTS sourcing_decision_check;
+ALTER TABLE sourcing ADD CONSTRAINT sourcing_decision_check CHECK (decision IN ('buy', 'bid', 'waiting', 'cancel'));
 `;
 
 /** Returns the SQL client, creating tables on first use. */
