@@ -15,6 +15,7 @@ export type Order = {
   total: number; // product cost (JPY)
   status: string;
   url: string | null; // purchase URL
+  orderUrl: string | null; // eBay order page
   owner: string; // in charge of
   sourceBy: string | null; // buy-by deadline, YYYY-MM-DD
   ebayItemId: string;
@@ -65,6 +66,7 @@ const FIELDS = {
   category: ["category"],
   cost: ["product cost", "total", "amount"],
   url: ["purchase url"],
+  orderUrl: ["order url"],
   owner: ["in charge of"],
   sourced: ["sourced"],
   stocked: ["stocked"],
@@ -176,6 +178,7 @@ export function toOrders(rows: string[][], fields: Field[]): Order[] {
       total: cost,
       status: deriveStatus(get),
       url: /^https?:\/\//.test(get("url")) ? get("url") : null,
+      orderUrl: /^https?:\/\//.test(get("orderUrl")) ? get("orderUrl") : null,
       owner: get("owner"),
       sourceBy: toDateKey(get("sourceBy")),
       ebayItemId: get("ebayItemId"),
@@ -308,6 +311,7 @@ function demoOrders(): Order[] {
       total: price,
       status,
       url: null,
+      orderUrl: null,
       owner: status === "To buy" && rand() < 0.3 ? "" : owners[Math.floor(rand() * owners.length)],
       sourceBy: (() => {
         const by = new Date(sold);

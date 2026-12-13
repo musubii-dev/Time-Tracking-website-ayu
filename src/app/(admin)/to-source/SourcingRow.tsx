@@ -11,6 +11,7 @@ export type RowData = {
   jpKeyword: string;
   category: string;
   url: string | null;
+  orderUrl: string | null;
   cost: number;
   costLabel: string;
   soldLabel: string;
@@ -54,9 +55,19 @@ export default function SourcingRow({ row, people }: { row: RowData; people: str
             row.item
           )}
         </div>
-        {row.jpKeyword && row.jpKeyword !== row.item && <div className="src-jp">{row.jpKeyword}</div>}
+        {row.jpKeyword && (
+          <div className="src-jp">
+            <span className="muted">JP keyword:</span> {row.jpKeyword}
+          </div>
+        )}
         <div className="src-meta">
-          <span>{row.orderId}</span>
+          {row.orderUrl ? (
+            <a href={row.orderUrl} target="_blank" rel="noreferrer">
+              Order {row.orderId}
+            </a>
+          ) : (
+            <span>{row.orderId}</span>
+          )}
           {row.ebayItemId && (
             <a href={`https://www.ebay.com/itm/${encodeURIComponent(row.ebayItemId)}`} target="_blank" rel="noreferrer">
               eBay

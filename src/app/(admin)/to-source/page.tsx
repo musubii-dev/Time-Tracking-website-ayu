@@ -99,6 +99,7 @@ export default async function ToSourcePage({
       jpKeyword: o.jpKeyword,
       category: o.category,
       url: o.url,
+      orderUrl: o.orderUrl,
       cost: o.total,
       costLabel: o.total ? formatMoney(o.total) : "",
       soldLabel: o.soldDate ? `Sold ${formatDate(o.soldDate)}` : "",
