@@ -10,6 +10,7 @@ const icons = {
   time: <path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2" />,
   absences: <path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 14l6 6M15 14l-6 6" />,
   staff: <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />,
+  people: <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" />,
   kiosk: <path d="M4 4h16v12H4zM8 20h8M12 16v4" />,
   logout: <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />,
 };
@@ -28,6 +29,7 @@ const sections = [
     links: [
       { href: "/", label: "Dashboard", icon: "dashboard" as const },
       { href: "/purchases", label: "Purchases", icon: "purchases" as const },
+      { href: "/people", label: "By person", icon: "people" as const },
     ],
   },
   {

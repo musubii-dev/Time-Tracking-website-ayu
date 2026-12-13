@@ -28,6 +28,9 @@ export type OrdersResult = {
 /** Statuses, in workflow order. */
 export const STATUSES = ["To buy", "Purchased", "Stocked", "Labeled", "Shipped", "Returned", "Refunded", "Out of stock"];
 
+/** Label for rows with no "In Charge of" name. */
+export const UNASSIGNED = "Unassigned";
+
 /** Bought and paid for: counts towards spend. */
 export function isSpent(o: Order): boolean {
   return o.status !== "To buy" && o.status !== "Out of stock";

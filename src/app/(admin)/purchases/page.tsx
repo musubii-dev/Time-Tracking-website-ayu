@@ -2,7 +2,7 @@ import Link from "next/link";
 import SheetNotice from "@/components/SheetNotice";
 import StatusBadge from "@/components/StatusBadge";
 import { formatDate, formatMoney, formatTime, isDateKey } from "@/lib/config";
-import { getOrders, isSpent, STATUSES } from "@/lib/sheets";
+import { getOrders, isSpent, STATUSES, UNASSIGNED } from "@/lib/sheets";
 import { refreshOrders } from "../actions";
 
 type Search = { q?: string; status?: string; supplier?: string; owner?: string; from?: string; to?: string; page?: string };
@@ -23,13 +23,14 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const statuses = [...STATUSES.filter((s) => present.has(s)), ...[...present].filter((s) => !STATUSES.includes(s)).sort()];
   const suppliers = [...new Set(orders.map((o) => o.supplier))].sort();
   const owners = [...new Set(orders.map((o) => o.owner).filter(Boolean))].sort();
+  if (orders.some((o) => !o.owner)) owners.push(UNASSIGNED);
 
   const rows = orders.filter(
     (o) =>
       (!q || [o.orderId, o.item, o.supplier, o.category, o.owner].some((f) => f.toLowerCase().includes(q))) &&
       (!status || o.status === status) &&
       (!supplier || o.supplier === supplier) &&
-      (!owner || o.owner === owner) &&
+      (!owner || (owner === UNASSIGNED ? !o.owner : o.owner === owner)) &&
       (!from || (o.date && o.date >= from)) &&
       (!to || (o.date && o.date <= to)),
   );
