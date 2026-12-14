@@ -26,7 +26,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   if (orders.some((o) => !o.owner)) owners.push(UNASSIGNED);
 
   const matchesOthers = (o: (typeof orders)[number]) =>
-    (!q || [o.orderId, o.item, o.supplier, o.category, o.owner].some((f) => f.toLowerCase().includes(q))) &&
+    (!q || [o.orderId, o.item, o.jpKeyword, o.supplier, o.category, o.owner].some((f) => f.toLowerCase().includes(q))) &&
     (!supplier || o.supplier === supplier) &&
     (!owner || (owner === UNASSIGNED ? !o.owner : o.owner === owner)) &&
     (!from || (o.date && o.date >= from)) &&
@@ -82,7 +82,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
       <SheetNotice source={source} error={error} />
 
       <form className="filters" method="get">
-        <input className="input" name="q" placeholder="Search order, item, source…" defaultValue={sp.q ?? ""} style={{ width: 240 }} />
+        <input className="input" name="q" placeholder="Search order, item, JP keyword…" defaultValue={sp.q ?? ""} style={{ width: 240 }} />
         <select className="input" name="status" defaultValue={status} aria-label="Status">
           <option value="">All statuses</option>
           {statuses.map((s) => (
@@ -154,7 +154,15 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
               )}
               {shown.map((o, i) => (
                 <tr key={`${o.orderId}-${i}`}>
-                  <td style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{o.orderId}</td>
+                  <td style={{ fontWeight: 700, whiteSpace: "nowrap" }}>
+                    {o.orderUrl ? (
+                      <a href={o.orderUrl} target="_blank" rel="noreferrer" className="link">
+                        {o.orderId}
+                      </a>
+                    ) : (
+                      o.orderId
+                    )}
+                  </td>
                   <td className="muted" style={{ whiteSpace: "nowrap" }}>
                     {o.date ? formatDate(o.date) : "—"}
                   </td>
@@ -168,6 +176,18 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                       </a>
                     ) : (
                       o.item
+                    )}
+                    {o.jpKeyword && o.jpKeyword !== o.item && (
+                      <div className="jp-kw">
+                        <a
+                          href={`https://jp.mercari.com/search?keyword=${encodeURIComponent(o.jpKeyword)}&status=on_sale`}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Search on Mercari"
+                        >
+                          {o.jpKeyword}
+                        </a>
+                      </div>
                     )}
                   </td>
                   <td className="muted">{o.category}</td>

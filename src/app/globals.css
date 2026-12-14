@@ -1166,3 +1166,38 @@ tfoot td {
   background: var(--lav-100);
   color: var(--lav-700);
 }
+
+.jp-kw {
+  font-size: 12px;
+  color: var(--lav-700);
+  margin-top: 2px;
+}
+
+.jp-kw a {
+  text-decoration: underline;
+  text-decoration-color: var(--lav-300);
+}
+
+a.link {
+  text-decoration: underline;
+  text-decoration-color: var(--blue-300);
+}
+
+.owner-crit-links {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 12px;
+  align-items: baseline;
+}
+
+.owner-crit-links .jp-kw {
+  margin: 0;
+  font-weight: 600;
+}
+
+.owner-crit-links a {
+  color: var(--blue-700);
+  font-weight: 700;
+}

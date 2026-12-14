@@ -234,6 +234,32 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                               )}
                             </span>
                             <span className={`badge ${b.tone}`}>{b.label}</span>
+                            <span className="owner-crit-links">
+                              {i.o.jpKeyword && <span className="jp-kw">{i.o.jpKeyword}</span>}
+                              {i.o.orderUrl && (
+                                <a href={i.o.orderUrl} target="_blank" rel="noreferrer">
+                                  Order
+                                </a>
+                              )}
+                              {i.o.jpKeyword && (
+                                <>
+                                  <a
+                                    href={`https://jp.mercari.com/search?keyword=${encodeURIComponent(i.o.jpKeyword)}&status=on_sale`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    Mercari
+                                  </a>
+                                  <a
+                                    href={`https://auctions.yahoo.co.jp/search/search?p=${encodeURIComponent(i.o.jpKeyword)}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    Yahoo
+                                  </a>
+                                </>
+                              )}
+                            </span>
                             <span className="owner-crit-note">
                               {i.o.sourceBy ? `Buy by ${formatDate(i.o.sourceBy)}` : i.o.soldDate ? `Sold ${formatDate(i.o.soldDate)}` : ""}
                               {note ? ` · ${note}` : ""}
