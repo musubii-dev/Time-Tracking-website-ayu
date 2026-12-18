@@ -10,3 +10,9 @@ test("label-only rows need shipping, not sourcing", () => {
   assert.equal(status(["1", "Label Only", "", "TRUE", "TRUE"]), "Shipped");
   assert.equal(status(["1", "Dropship", "FALSE", "FALSE", "FALSE"]), "To buy");
 });
+
+test("reads profit columns, including both styles of negative yen", () => {
+  const fields = ["orderId", "revenue", "profit", "profitTax"] as const;
+  const [o] = toOrders([["1", "¥16,517", "¥-1,809", "-¥519"]], [...fields]);
+  assert.deepEqual([o.revenue, o.profit, o.profitTax], [16517, -1809, -519]);
+});

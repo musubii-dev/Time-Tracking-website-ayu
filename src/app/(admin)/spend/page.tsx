@@ -1,44 +1,10 @@
 import Link from "next/link";
 import SheetNotice from "@/components/SheetNotice";
 import { dateKey, formatMoney, formatTime } from "@/lib/config";
+import { monthLabel, type Period, PERIODS, periodRange, shiftMonth } from "@/lib/periods";
 import { getOrders, isSpent, UNASSIGNED, type Order } from "@/lib/sheets";
 
 type Search = { period?: string; owner?: string };
-
-const PERIODS = [
-  { key: "month", label: "This month" },
-  { key: "last", label: "Last month" },
-  { key: "3m", label: "Last 3 months" },
-  { key: "year", label: "This year" },
-  { key: "all", label: "All time" },
-] as const;
-type Period = (typeof PERIODS)[number]["key"];
-
-function shiftMonth(month: string, by: number): string {
-  const d = new Date(`${month}-01T00:00:00Z`);
-  d.setUTCMonth(d.getUTCMonth() + by);
-  return d.toISOString().slice(0, 7);
-}
-
-function monthLabel(month: string): string {
-  return new Date(`${month}-01T00:00:00Z`).toLocaleString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" });
-}
-
-/** First and last month (YYYY-MM) a period covers; null means no limit. */
-function periodRange(period: Period, thisMonth: string): [string | null, string | null] {
-  switch (period) {
-    case "month":
-      return [thisMonth, thisMonth];
-    case "last":
-      return [shiftMonth(thisMonth, -1), shiftMonth(thisMonth, -1)];
-    case "3m":
-      return [shiftMonth(thisMonth, -2), thisMonth];
-    case "year":
-      return [`${thisMonth.slice(0, 4)}-01`, thisMonth];
-    default:
-      return [null, null];
-  }
-}
 
 type SiteRow = { site: string; items: number; spend: number };
 
