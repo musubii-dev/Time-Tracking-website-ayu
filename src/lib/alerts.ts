@@ -127,7 +127,15 @@ export async function checkAlerts(now: Date = new Date()): Promise<number> {
   const who = mentions();
 
   // skip: stages to mark as done without sending (a bid that ended long before we saw it).
-  type Due = { key: string; kind: string; start: Date; ready: string[]; line: string | null; skip?: boolean };
+  type Due = {
+    key: string;
+    orderId: string;
+    kind: string;
+    start: Date;
+    ready: string[];
+    line: string | null;
+    skip?: boolean;
+  };
   const due: Due[] = [];
   const watched = items.filter((i) => i.decision === "cancel" || bidEndOf(i, now));
   const log = await logRows(watched.map((i) => orderKey(i.o)));
@@ -151,7 +159,7 @@ export async function checkAlerts(now: Date = new Date()): Promise<number> {
           : latest === "18h"
             ? `⏰ **Cancel: 6h left** (by ${deadline}) · ${describe(i, who)}`
             : `🚨 **Cancel overdue – 24h passed** · ${describe(i, who)}`;
-      due.push({ key, kind: "cancel", start, ready, line });
+      due.push({ key, orderId: i.o.orderId, kind: "cancel", start, ready, line });
     }
     const end = bidEndOf(i, now);
     if (end) {
@@ -174,7 +182,8 @@ export async function checkAlerts(now: Date = new Date()): Promise<number> {
           : latest === "1h"
             ? `🔨 **Bid ends in 1h** (${when.format(end)}) · ${describe(i, who)}`
             : `🔔 **Bid ended** (${when.format(end)}) – check if we won · ${describe(i, who)}`;
-      due.push({ key, kind, start: row?.first_seen ? new Date(row.first_seen) : now, ready, line, skip: stale });
+      const start = row?.first_seen ? new Date(row.first_seen) : now;
+      due.push({ key, orderId: i.o.orderId, kind, start, ready, line, skip: stale });
     }
   }
 
@@ -190,16 +199,63 @@ export async function checkAlerts(now: Date = new Date()): Promise<number> {
   const cancelKeys = due.filter((d) => d.kind === "cancel").map((d) => d.key);
   await sql`DELETE FROM alert_log WHERE kind = 'cancel' AND NOT (item_key = ANY(${cancelKeys}))`;
 
-  // 3) Send, and mark as sent only once Discord accepted it.
-  const lines = due.map((d) => d.line).filter((l): l is string => Boolean(l));
-  if (!discordConfigured() || lines.length === 0) return 0;
-  await sendDiscord(lines);
-  for (const d of due.filter((x) => x.ready.length && !x.skip)) {
-    await sql`
-      UPDATE alert_log SET sent = ARRAY(SELECT DISTINCT unnest(sent || ${d.ready}::text[]))
-      WHERE item_key = ${d.key} AND kind = ${d.kind}`;
+  // 3) Send each alert to its order's thread (else the alerts channel); mark as sent only once Discord accepted it.
+  const toSend = due.filter((d) => d.line);
+  if (!discordConfigured() || toSend.length === 0) return 0;
+  const threads = await orderThreads().catch((e) => {
+    console.error("[alerts] thread lookup:", e instanceof Error ? e.message : e);
+    return [];
+  });
+  const byChannel = new Map<string | undefined, Due[]>();
+  for (const d of toSend) {
+    const id = findThread(threads, d.orderId);
+    byChannel.set(id, [...(byChannel.get(id) ?? []), d]);
   }
-  return lines.length;
+  let sent = 0;
+  let failure: unknown;
+  for (const [channel, list] of byChannel) {
+    try {
+      await sendDiscord(list.map((d) => d.line!), channel);
+    } catch (e) {
+      failure = e;
+      continue;
+    }
+    for (const d of list) {
+      await sql`
+        UPDATE alert_log SET sent = ARRAY(SELECT DISTINCT unnest(sent || ${d.ready}::text[]))
+        WHERE item_key = ${d.key} AND kind = ${d.kind}`;
+    }
+    sent += list.length;
+  }
+  if (failure) throw failure;
+  return sent;
+}
+
+type Thread = { id: string; name: string };
+
+async function discordGet<T>(path: string): Promise<T> {
+  const res = await fetch(`https://discord.com/api/v10${path}`, {
+    headers: { Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}` },
+  });
+  if (!res.ok) throw new Error(`Discord said ${res.status} for ${path}`);
+  return res.json() as Promise<T>;
+}
+
+/** Open threads in the alerts channel's server, plus archived ones in DISCORD_THREAD_CHANNEL_IDS. */
+export async function orderThreads(): Promise<Thread[]> {
+  const { guild_id } = await discordGet<{ guild_id: string }>(`/channels/${process.env.DISCORD_CHANNEL_ID}`);
+  const { threads } = await discordGet<{ threads: Thread[] }>(`/guilds/${guild_id}/threads/active`);
+  // shortcut: only the 100 most recently archived threads per channel, page further if old orders are missed.
+  for (const id of (process.env.DISCORD_THREAD_CHANNEL_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
+    const archived = await discordGet<{ threads: Thread[] }>(`/channels/${id}/threads/archived/public?limit=100`);
+    threads.push(...archived.threads);
+  }
+  return threads;
+}
+
+/** The thread whose name holds the order number. */
+export function findThread(threads: Thread[], orderId: string): string | undefined {
+  return threads.find((t) => t.name.includes(orderId))?.id;
 }
 
 declare global {
