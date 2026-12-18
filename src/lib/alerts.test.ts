@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dueStages, parseBidEnd } from "./alerts";
+import { dueStages, parseBidEnd, findThread, orderThreads } from "./alerts";
 
 const HOUR = 3_600_000;
 const start = new Date("2026-12-18T00:00:00Z").getTime();
@@ -26,4 +26,25 @@ test("bid end is read in Japan time", () => {
   assert.equal(parseBidEnd("Bid ends 1/2 9:30", now)?.toISOString(), "2027-01-02T00:30:00.000Z");
   assert.equal(parseBidEnd("bid on Yahoo", now), null);
   assert.equal(parseBidEnd("bid end 13/40 25:00", now), null);
+});
+
+test("finds the order's thread, open or archived", async () => {
+  process.env.DISCORD_CHANNEL_ID = "1";
+  process.env.DISCORD_THREAD_CHANNEL_IDS = "9";
+  const replies: Record<string, unknown> = {
+    "/channels/1": { guild_id: "7" },
+    "/guilds/7/threads/active": { threads: [{ id: "a", name: "08-11111-22222 Ayu" }] },
+    "/channels/9/threads/archived/public?limit=100": { threads: [{ id: "b", name: "Order 12-33333-44444" }] },
+  };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string) =>
+    Response.json(replies[url.replace("https://discord.com/api/v10", "")])) as typeof fetch;
+  try {
+    const threads = await orderThreads();
+    assert.equal(findThread(threads, "08-11111-22222"), "a");
+    assert.equal(findThread(threads, "12-33333-44444"), "b");
+    assert.equal(findThread(threads, "99-00000-00000"), undefined);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

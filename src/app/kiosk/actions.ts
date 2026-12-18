@@ -2,6 +2,7 @@
 
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
+import { announceAbsence } from "@/lib/alerts";
 import { requireKioskOrAdmin } from "@/lib/auth";
 import { dateKey, formatHours } from "@/lib/config";
 import { ABSENCE_KINDS, clockIn, clockOut, getPinHash, recordAbsence } from "@/lib/time";
@@ -60,6 +61,7 @@ export async function kioskAction(_prev: KioskResult, form: FormData): Promise<K
     if (!(ABSENCE_KINDS as readonly string[]).includes(kind)) return { ok: false, message: "Choose a reason." };
     const note = String(form.get("note") ?? "").trim().slice(0, 300) || null;
     await recordAbsence(employeeId, dateKey(), kind, note);
+    await announceAbsence(emp.name, kind, note);
     result = { ok: true, message: `Thanks, ${first}. Today is marked as ${kind.toLowerCase()} leave.` };
   } else {
     return { ok: false, message: "Unknown action." };
