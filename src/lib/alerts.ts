@@ -114,7 +114,8 @@ const when = new Intl.DateTimeFormat("en-US", {
 function describe(i: ToBuyItem, who: Map<string, string>): string {
   const name = i.assignee || "General";
   const id = who.get(name.toLowerCase());
-  const order = i.o.orderUrl ? `[order ${i.o.orderId}](<${i.o.orderUrl}>)` : `order ${i.o.orderId}`;
+  // Plain text so the order number can be found with Discord's search bar.
+  const order = `Order ${i.o.orderId}${i.o.orderUrl ? ` [↗](<${i.o.orderUrl}>)` : ""}`;
   return `${id ? `<@${id}> ` : ""}**${name}** · ${i.o.item} · ${order}`;
 }
 
