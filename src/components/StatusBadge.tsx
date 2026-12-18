@@ -1,5 +1,6 @@
 const TONES: Record<string, "good" | "info" | "warn" | "bad" | ""> = {
   "to buy": "warn",
+  "label only": "info",
   purchased: "info",
   stocked: "info",
   labeled: "info",

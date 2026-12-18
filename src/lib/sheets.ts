@@ -23,6 +23,7 @@ export type Order = {
   jpKeyword: string;
   sheetNote: string; // note typed in the SKU or Purchase Date cell, e.g. "ask to cancel"
   comment: string;
+  sourcingType: string; // "Dropship", "Label Only", "Stocked"…
 };
 
 /** Stable id for one row: an order can hold several items. */
@@ -38,14 +39,14 @@ export type OrdersResult = {
 };
 
 /** Statuses, in workflow order. */
-export const STATUSES = ["To buy", "Purchased", "Stocked", "Labeled", "Shipped", "Returned", "Refunded", "Out of stock"];
+export const STATUSES = ["To buy", "Label only", "Purchased", "Stocked", "Labeled", "Shipped", "Returned", "Refunded", "Out of stock"];
 
 /** Label for rows with no "In Charge of" name. */
 export const UNASSIGNED = "Unassigned";
 
 /** Bought and paid for: counts towards spend. */
 export function isSpent(o: Order): boolean {
-  return o.status !== "To buy" && o.status !== "Out of stock";
+  return o.status !== "To buy" && o.status !== "Label only" && o.status !== "Out of stock";
 }
 
 const CACHE_MS = 60_000;
@@ -78,6 +79,7 @@ const FIELDS = {
   refunded: ["refunded"],
   outOfStock: ["out of stock"],
   status: ["status"],
+  sourcingType: ["sourcing type"],
 } as const;
 type Field = keyof typeof FIELDS;
 
@@ -140,7 +142,8 @@ function deriveStatus(get: (f: Field) => string): string {
   if (toBool(get("labeled"))) return "Labeled";
   if (toBool(get("stocked"))) return "Stocked";
   if (toBool(get("sourced"))) return "Purchased";
-  return "To buy";
+  // Label-only orders need no buying: only a shipping label.
+  return norm(get("sourcingType")) === "label only" ? "Label only" : "To buy";
 }
 
 /** Finds the header row (the first of the top rows naming an order-number column) and maps fields to columns. */
@@ -190,6 +193,7 @@ export function toOrders(rows: string[][], fields: Field[]): Order[] {
         .filter(Boolean)
         .join(" · "),
       comment: get("comment"),
+      sourcingType: get("sourcingType"),
     });
   }
   return out.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || b.orderId.localeCompare(a.orderId));
@@ -329,6 +333,7 @@ function demoOrders(): Order[] {
           ? ["ask to cancel - hard to source", "waiting buyer answer", "bid on Yahoo"][Math.floor((i % 9) / 3)]
           : "",
       comment: "",
+      sourcingType: "Dropship",
     });
   }
   return orders.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));

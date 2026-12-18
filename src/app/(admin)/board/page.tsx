@@ -6,7 +6,7 @@ import { daysLeft, toBuyItems } from "@/lib/needToSource";
 import { getOrders, orderKey, UNASSIGNED, type Order } from "@/lib/sheets";
 import { testDiscord } from "./actions";
 
-const SHIP_STATUSES: Record<string, string> = { Purchased: "On the way", Stocked: "In stock", Labeled: "Labeled" };
+const SHIP_STATUSES: Record<string, string> = { "Label only": "Make label", Purchased: "On the way", Stocked: "In stock", Labeled: "Labeled" };
 const LIMIT = 40;
 
 type Card = {
@@ -174,6 +174,9 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
                   <li key={`${col.id}-${c.key}`} className="board-card">
                     <div className="board-top">
                       {c.badge && <span className={`badge ${c.badge.tone}`}>{c.badge.label}</span>}
+                      {col.id === "ship" && c.o.sourcingType && c.o.sourcingType !== "Dropship" && (
+                        <span className="badge lav">{c.o.sourcingType}</span>
+                      )}
                       <span className="board-who">{c.who}</span>
                     </div>
                     <div className="board-item">

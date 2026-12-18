@@ -107,3 +107,9 @@ export function parseLocal(value: string): Date | null {
   const shown = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
   return new Date(asUtc - (shown - asUtc));
 }
+
+/** "Day" from 06:00 to 17:59 in the app time zone, otherwise "Night". */
+export function dayOrNight(d: Date): "Day" | "Night" {
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: TIMEZONE, hour: "numeric", hourCycle: "h23" }).format(d));
+  return hour >= 6 && hour < 18 ? "Day" : "Night";
+}

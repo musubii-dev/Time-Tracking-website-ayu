@@ -133,6 +133,11 @@
   background: #c9c5dc;
 }
 
+.break {
+  background: var(--lav-300);
+  box-shadow: 0 0 0 4px var(--lav-100);
+}
+
 .absent {
   background: var(--warn);
   box-shadow: 0 0 0 4px var(--warn-bg);
@@ -205,7 +210,7 @@
 }
 
 .action {
-  flex: 1 1 140px;
+  flex: 1 1 110px;
   height: 58px;
   border: none;
   border-radius: 18px;
@@ -223,6 +228,10 @@
 
 .actionIn {
   background: linear-gradient(135deg, #5aa9db, #4a93c9);
+}
+
+.actionBreak {
+  background: linear-gradient(135deg, #c7b8ee, #a993e0);
 }
 
 .actionOut {

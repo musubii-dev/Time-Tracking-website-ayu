@@ -9,7 +9,7 @@ import styles from "./kiosk.module.css";
 type Staff = {
   id: number;
   name: string;
-  status: "in" | "out" | "absent";
+  status: "in" | "break" | "out" | "absent";
   since: string | null;
   absentKind: string | null;
 };
@@ -109,6 +109,7 @@ export default function KioskClient({
                     <strong>{s.name}</strong>
                     <span>
                       {s.status === "in" && s.since && `In since ${timeFmt.format(new Date(s.since))}`}
+                      {s.status === "break" && s.since && `On break since ${timeFmt.format(new Date(s.since))}`}
                       {s.status === "out" && "Not clocked in"}
                       {s.status === "absent" && `Absent · ${s.absentKind}`}
                     </span>
@@ -131,7 +132,12 @@ export default function KioskClient({
               <div>
                 <h2 className={styles.panelTitle}>Hi, {selected.name.split(" ")[0]}</h2>
                 <p className={styles.sub}>
-                  {selected.status === "in" ? "You're clocked in." : "You're not clocked in."} Enter your PIN.
+                  {selected.status === "in"
+                    ? "You're clocked in."
+                    : selected.status === "break"
+                      ? "You're on a break."
+                      : "You're not clocked in."}{" "}
+                  Enter your PIN.
                 </p>
               </div>
             </div>
@@ -179,6 +185,14 @@ export default function KioskClient({
                   disabled={pending || pin.length < 4 || result?.ok}
                 >
                   Clock in
+                </button>
+                <button
+                  className={`${styles.action} ${styles.actionBreak}`}
+                  name="action"
+                  value="break"
+                  disabled={pending || pin.length < 4 || result?.ok}
+                >
+                  Break
                 </button>
                 <button
                   className={`${styles.action} ${styles.actionOut}`}

@@ -22,8 +22,8 @@ export default async function KioskPage() {
       staff={staff.map((s) => ({
         id: s.id,
         name: s.name,
-        status: s.openSince ? "in" : s.absentToday ? "absent" : "out",
-        since: s.openSince ? s.openSince.toISOString() : null,
+        status: s.openSince ? "in" : s.breakSince ? "break" : s.absentToday ? "absent" : "out",
+        since: (s.openSince ?? s.breakSince)?.toISOString() ?? null,
         absentKind: s.absentToday,
       }))}
     />

@@ -10,8 +10,12 @@ import { KIOSK_COOKIE, KIOSK_MAX_AGE, createToken } from "@/lib/session";
 import { clearOrdersCache } from "@/lib/sheets";
 import {
   ABSENCE_KINDS,
+  addAvailability,
   addEmployee,
+  clockIn,
+  clockOut,
   deleteAbsence,
+  deleteAvailability,
   deleteEntry,
   recordAbsence,
   setEmployeeActive,
@@ -68,6 +72,49 @@ export async function addAbsence(_prev: FormResult, form: FormData): Promise<For
 export async function removeAbsence(form: FormData) {
   await requireAdmin();
   await deleteAbsence(Number(form.get("id")));
+  revalidatePath("/absences");
+}
+
+/** Admin logs In / Break / Out for someone at a chosen time. */
+export async function logTime(_prev: FormResult, form: FormData): Promise<FormResult> {
+  await requireAdmin();
+  const employeeId = Number(form.get("employeeId"));
+  const kind = String(form.get("kind") ?? "");
+  const at = parseLocal(String(form.get("at") ?? ""));
+  if (!employeeId) return { ok: false, message: "Choose a person." };
+  if (!at) return { ok: false, message: "Choose a time." };
+  if (at.getTime() > Date.now() + 60_000) return { ok: false, message: "That time is in the future." };
+  if (kind === "in") {
+    if ((await clockIn(employeeId, at)) === "already-in") return { ok: false, message: "Already clocked in." };
+  } else if (kind === "break" || kind === "out") {
+    const minutes = await clockOut(employeeId, kind, at);
+    if (minutes === null) return { ok: false, message: "Not clocked in at that time." };
+  } else {
+    return { ok: false, message: "Choose In, Break or Out." };
+  }
+  revalidatePath("/absences");
+  revalidatePath("/timesheets");
+  return { ok: true, message: "Time saved." };
+}
+
+export async function addAvail(_prev: FormResult, form: FormData): Promise<FormResult> {
+  await requireAdmin();
+  const employeeId = Number(form.get("employeeId"));
+  const available = form.get("available") === "yes";
+  const start = parseLocal(String(form.get("start") ?? ""));
+  const end = parseLocal(String(form.get("end") ?? ""));
+  const note = String(form.get("note") ?? "").trim().slice(0, 300) || null;
+  if (!employeeId) return { ok: false, message: "Choose a person." };
+  if (!start || !end) return { ok: false, message: "Choose the from and to times." };
+  if (end <= start) return { ok: false, message: "'To' must be after 'From'." };
+  await addAvailability(employeeId, available, start, end, note);
+  revalidatePath("/absences");
+  return { ok: true, message: "Saved." };
+}
+
+export async function removeAvail(form: FormData) {
+  await requireAdmin();
+  await deleteAvailability(Number(form.get("id")));
   revalidatePath("/absences");
 }
 

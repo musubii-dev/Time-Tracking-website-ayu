@@ -37,6 +37,20 @@ async function logRows(keys: string[]): Promise<Map<string, LogRow>> {
   return new Map(rows.map((r) => [`${r.item_key}|${r.kind}`, r]));
 }
 
+/**
+ * When a cancel started: when it was first seen (logged), else the website decision time.
+ * Never the row's later updated_at, which moves when someone reassigns or edits the note.
+ */
+function cancelStart(i: ToBuyItem, row: LogRow | undefined): Date | null {
+  const t = row?.first_seen ?? (i.fromSheet ? null : i.st?.updatedAt);
+  return t ? new Date(t) : null;
+}
+
+/** Ids of the stages whose time has come and that were not sent yet. */
+export function dueStages(stages: { id: string; at: number }[], sent: string[], now: Date): string[] {
+  return stages.filter((s) => now.getTime() >= s.at && !sent.includes(s.id)).map((s) => s.id);
+}
+
 /** When each cancel started: the website decision time, or when the sheet note was first seen. */
 export async function cancelSince(items: ToBuyItem[]): Promise<Map<string, Date>> {
   const cancels = items.filter((i) => i.decision === "cancel");
@@ -44,8 +58,8 @@ export async function cancelSince(items: ToBuyItem[]): Promise<Map<string, Date>
   const out = new Map<string, Date>();
   for (const i of cancels) {
     const key = orderKey(i.o);
-    const since = i.fromSheet ? log.get(`${key}|cancel`)?.first_seen : i.st?.updatedAt;
-    if (since) out.set(key, new Date(since));
+    const since = cancelStart(i, log.get(`${key}|cancel`));
+    if (since) out.set(key, since);
   }
   return out;
 }
@@ -107,9 +121,9 @@ export async function checkAlerts(now: Date = new Date()): Promise<number> {
   if (source !== "sheet") return 0; // never alert on sample data
   const items = await toBuyItems(orders);
   const who = mentions();
-  const canSend = discordConfigured();
 
-  type Due = { key: string; kind: string; firstSeen: Date; sent: string[]; line: string | null };
+  // skip: stages to mark as done without sending (a bid that ended long before we saw it).
+  type Due = { key: string; kind: string; start: Date; ready: string[]; line: string | null; skip?: boolean };
   const due: Due[] = [];
   const watched = items.filter((i) => i.decision === "cancel" || bidEndOf(i, now));
   const log = await logRows(watched.map((i) => orderKey(i.o)));
@@ -118,55 +132,70 @@ export async function checkAlerts(now: Date = new Date()): Promise<number> {
     const key = orderKey(i.o);
     if (i.decision === "cancel") {
       const row = log.get(`${key}|cancel`);
-      const since = i.fromSheet ? (row?.first_seen ?? now) : (i.st?.updatedAt ?? now);
-      const sent = row?.sent ?? [];
-      const ready = CANCEL_STAGES.filter((s) => now.getTime() - new Date(since).getTime() >= s.after && !sent.includes(s.id));
+      const start = cancelStart(i, row) ?? now;
+      const ready = dueStages(
+        CANCEL_STAGES.map((s) => ({ id: s.id, at: start.getTime() + s.after })),
+        row?.sent ?? [],
+        now,
+      );
       const latest = ready.at(-1);
-      const deadline = when.format(new Date(new Date(since).getTime() + 24 * HOUR));
-      const text = !latest
+      const deadline = when.format(new Date(start.getTime() + 24 * HOUR));
+      const line = !latest
         ? null
-        : latest.id === "new"
+        : latest === "new"
           ? `🛑 **Ask to cancel** – cancel by ${deadline} (24h rule) · ${describe(i, who)}`
-          : latest.id === "18h"
+          : latest === "18h"
             ? `⏰ **Cancel: 6h left** (by ${deadline}) · ${describe(i, who)}`
             : `🚨 **Cancel overdue – 24h passed** · ${describe(i, who)}`;
-      due.push({ key, kind: "cancel", firstSeen: new Date(since), sent: [...sent, ...ready.map((s) => s.id)], line: text });
+      due.push({ key, kind: "cancel", start, ready, line });
     }
     const end = bidEndOf(i, now);
     if (end) {
       const kind = `bid ${end.toISOString()}`; // a new end time starts fresh
       const row = log.get(`${key}|${kind}`);
-      const sent = row?.sent ?? [];
-      const ready = [
-        { id: "1h", at: end.getTime() - HOUR },
-        { id: "end", at: end.getTime() },
-      ].filter((s) => now.getTime() >= s.at && !sent.includes(s.id));
+      const ready = dueStages(
+        [
+          { id: "1h", at: end.getTime() - HOUR },
+          { id: "end", at: end.getTime() },
+        ],
+        row?.sent ?? [],
+        now,
+      );
       const latest = ready.at(-1);
       // Ended more than 6h ago when first seen: nothing useful to say.
       const stale = !row && now.getTime() > end.getTime() + 6 * HOUR;
-      const text =
+      const line =
         !latest || stale
           ? null
-          : latest.id === "1h"
+          : latest === "1h"
             ? `🔨 **Bid ends in 1h** (${when.format(end)}) · ${describe(i, who)}`
             : `🔔 **Bid ended** (${when.format(end)}) – check if we won · ${describe(i, who)}`;
-      due.push({ key, kind, firstSeen: row?.first_seen ?? now, sent: [...sent, ...ready.map((s) => s.id)], line: text });
+      due.push({ key, kind, start: row?.first_seen ? new Date(row.first_seen) : now, ready, line, skip: stale });
     }
   }
 
-  const lines = due.map((d) => d.line).filter((l): l is string => Boolean(l));
-  if (lines.length && canSend) await sendDiscord(lines);
-
   const sql = await db();
+  // 1) Remember when each item was first seen before sending, so a Discord failure never delays the 24h clock.
   for (const d of due) {
-    // Without Discord, only remember when each item was first seen, so alerts still go out once it is set up.
-    const sent = canSend ? d.sent : (log.get(`${d.key}|${d.kind}`)?.sent ?? []);
     await sql`
       INSERT INTO alert_log (item_key, kind, first_seen, sent)
-      VALUES (${d.key}, ${d.kind}, ${d.firstSeen}, ${sent})
-      ON CONFLICT (item_key, kind) DO UPDATE SET sent = EXCLUDED.sent`;
+      VALUES (${d.key}, ${d.kind}, ${d.start}, ${d.skip ? d.ready : []})
+      ON CONFLICT (item_key, kind) DO NOTHING`;
   }
-  return canSend ? lines.length : 0;
+  // 2) Forget cancels that are no longer cancels, so a later cancel of the same item alerts again.
+  const cancelKeys = due.filter((d) => d.kind === "cancel").map((d) => d.key);
+  await sql`DELETE FROM alert_log WHERE kind = 'cancel' AND NOT (item_key = ANY(${cancelKeys}))`;
+
+  // 3) Send, and mark as sent only once Discord accepted it.
+  const lines = due.map((d) => d.line).filter((l): l is string => Boolean(l));
+  if (!discordConfigured() || lines.length === 0) return 0;
+  await sendDiscord(lines);
+  for (const d of due.filter((x) => x.ready.length && !x.skip)) {
+    await sql`
+      UPDATE alert_log SET sent = ARRAY(SELECT DISTINCT unnest(sent || ${d.ready}::text[]))
+      WHERE item_key = ${d.key} AND kind = ${d.kind}`;
+  }
+  return lines.length;
 }
 
 declare global {

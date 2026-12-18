@@ -47,12 +47,14 @@ export async function kioskAction(_prev: KioskResult, form: FormData): Promise<K
       r === "ok"
         ? { ok: true, message: `Good to see you, ${first}! You're clocked in.` }
         : { ok: false, message: `${first}, you're already clocked in.` };
-  } else if (action === "out") {
-    const minutes = await clockOut(employeeId);
+  } else if (action === "break" || action === "out") {
+    const minutes = await clockOut(employeeId, action);
     result =
       minutes === null
         ? { ok: false, message: `${first}, you aren't clocked in right now.` }
-        : { ok: true, message: `See you, ${first}! You worked ${formatHours(minutes)}.` };
+        : action === "break"
+          ? { ok: true, message: `Enjoy your break, ${first}! ${formatHours(minutes)} counted. Tap Clock in when you're back.` }
+          : { ok: true, message: `See you, ${first}! You worked ${formatHours(minutes)}.` };
   } else if (action === "absent") {
     const kind = String(form.get("kind") ?? "");
     if (!(ABSENCE_KINDS as readonly string[]).includes(kind)) return { ok: false, message: "Choose a reason." };
