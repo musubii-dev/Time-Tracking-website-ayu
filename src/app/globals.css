@@ -1201,3 +1201,124 @@ a.link {
   color: var(--blue-700);
   font-weight: 700;
 }
+
+/* ---------- Overview board ---------- */
+.board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 1200px) {
+  .board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.board-col {
+  border-top: 4px solid var(--line);
+  padding: 16px;
+}
+.board-bad { border-top-color: var(--bad); }
+.board-warn { border-top-color: var(--warn); }
+.board-lav { border-top-color: var(--lav-500); }
+.board-info { border-top-color: var(--blue-500); }
+
+.board-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+}
+
+.board-head .hint {
+  display: block;
+  margin: 2px 0 12px;
+}
+
+.board-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.board-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: white;
+  font-size: 13px;
+}
+
+.board-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.board-who {
+  font-weight: 800;
+  font-size: 12px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.board-item {
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.board-item a {
+  text-decoration: underline;
+  text-decoration-color: var(--lav-300);
+}
+
+.board-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.board-links a {
+  color: var(--blue-700);
+  font-weight: 700;
+}
+
+.board-note {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.board-more {
+  display: inline-block;
+  margin-top: 10px;
+}
+
+.board-discord {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}

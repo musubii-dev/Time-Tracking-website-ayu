@@ -1,5 +1,5 @@
 import "server-only";
-import { connection } from "next/server";
+import { requestScope } from "./background";
 import { JWT } from "google-auth-library";
 
 /** One sourcing purchase: an item bought from a Japanese shop for an eBay order. */
@@ -18,6 +18,7 @@ export type Order = {
   orderUrl: string | null; // eBay order page
   owner: string; // in charge of
   sourceBy: string | null; // buy-by deadline, YYYY-MM-DD
+  shipBy: string | null; // ship-by deadline, YYYY-MM-DD
   ebayItemId: string;
   jpKeyword: string;
   sheetNote: string; // note typed in the SKU or Purchase Date cell, e.g. "ask to cancel"
@@ -55,6 +56,7 @@ let cache: { at: number; result: OrdersResult } | null = null;
 const FIELDS = {
   orderId: ["order number", "order id", "order no"],
   sourceBy: ["source by"],
+  shipBy: ["ship by"],
   ebayItemId: ["ebay item id"],
   comment: ["comment"],
   purchaseDate: ["purchase date"],
@@ -181,6 +183,7 @@ export function toOrders(rows: string[][], fields: Field[]): Order[] {
       orderUrl: /^https?:\/\//.test(get("orderUrl")) ? get("orderUrl") : null,
       owner: get("owner"),
       sourceBy: toDateKey(get("sourceBy")),
+      shipBy: toDateKey(get("shipBy")),
       ebayItemId: get("ebayItemId"),
       jpKeyword: get("jpItem"),
       sheetNote: [purchaseRaw && !toDateKey(purchaseRaw) ? purchaseRaw : "", isNoteText(get("sku")) ? get("sku") : ""]
@@ -247,7 +250,7 @@ async function fetchSheet(): Promise<Order[]> {
 }
 
 export async function getOrders(force = false): Promise<OrdersResult> {
-  await connection();
+  await requestScope();
   if (!force && cache && Date.now() - cache.at < CACHE_MS) return cache.result;
   let result: OrdersResult;
   try {
@@ -318,6 +321,7 @@ function demoOrders(): Order[] {
         by.setDate(by.getDate() + 4);
         return by.toISOString().slice(0, 10);
       })(),
+      shipBy: status === "Stocked" || status === "Labeled" || status === "Purchased" ? sold.toISOString().slice(0, 10) : null,
       ebayItemId: String(386000000000 + Math.floor(rand() * 999999999)),
       jpKeyword: item.split(" - ")[0],
       sheetNote:

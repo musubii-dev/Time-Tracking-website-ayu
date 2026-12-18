@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { logout } from "@/app/login/actions";
 
 const icons = {
+  board: <path d="M3 3h5v18H3zM10 3h5v12h-5zM17 3h4v8h-4z" />,
   dashboard: <path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z" />,
   purchases: <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0" />,
   time: <path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2" />,
@@ -29,6 +30,7 @@ const sections = [
   {
     label: "Purchasing",
     links: [
+      { href: "/board", label: "Overview", icon: "board" as const },
       { href: "/", label: "Dashboard", icon: "dashboard" as const },
       { href: "/to-source", label: "Need to source", icon: "source" as const },
       { href: "/purchases", label: "Purchases", icon: "purchases" as const },
