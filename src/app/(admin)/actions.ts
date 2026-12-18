@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
-import { isDateKey, TIMEZONE } from "@/lib/config";
+import { isDateKey, parseLocal } from "@/lib/config";
 import { KIOSK_COOKIE, KIOSK_MAX_AGE, createToken } from "@/lib/session";
 import { clearOrdersCache } from "@/lib/sheets";
 import {
@@ -72,24 +72,6 @@ export async function removeAbsence(form: FormData) {
 }
 
 /** Parses a datetime-local value ("YYYY-MM-DDTHH:mm") as wall time in the app time zone. */
-function parseLocal(value: string): Date | null {
-  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
-  if (!m) return null;
-  const asUtc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
-  // Find the zone's offset at that moment and correct for it.
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: TIMEZONE,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(new Date(asUtc));
-  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
-  const shown = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
-  return new Date(asUtc - (shown - asUtc));
-}
 
 export async function editEntry(_prev: FormResult, form: FormData): Promise<FormResult> {
   await requireAdmin();

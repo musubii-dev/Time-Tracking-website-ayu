@@ -157,7 +157,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                   <td style={{ fontWeight: 700, whiteSpace: "nowrap" }}>
                     {o.orderUrl ? (
                       <a href={o.orderUrl} target="_blank" rel="noreferrer" className="link">
-                        {o.orderId}
+                        {o.orderId} ↗
                       </a>
                     ) : (
                       o.orderId

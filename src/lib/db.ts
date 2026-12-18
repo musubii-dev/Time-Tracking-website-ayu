@@ -1,5 +1,5 @@
 import "server-only";
-import { connection } from "next/server";
+import { requestScope } from "./background";
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 
 /** Tagged-template SQL; values are always sent as parameters. Returns rows. */
@@ -46,6 +46,13 @@ CREATE TABLE IF NOT EXISTS absences (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (employee_id, date)
 );
+CREATE TABLE IF NOT EXISTS alert_log (
+  item_key TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  sent TEXT[] NOT NULL DEFAULT '{}',
+  PRIMARY KEY (item_key, kind)
+);
 CREATE TABLE IF NOT EXISTS sourcing (
   item_key TEXT PRIMARY KEY,
   decision TEXT,
@@ -60,7 +67,7 @@ ALTER TABLE sourcing ADD CONSTRAINT sourcing_decision_check CHECK (decision IN (
 
 /** Returns the SQL client, creating tables on first use. */
 export async function db(): Promise<Sql> {
-  await connection(); // database reads happen per request, never at build time
+  await requestScope(); // database reads happen per request, never at build time
   const sql = client();
   if (!globalThis.__schemaReady) {
     const statements = SCHEMA.split(";").map((q) => q.trim()).filter(Boolean);
