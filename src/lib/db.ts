@@ -37,6 +37,18 @@ CREATE TABLE IF NOT EXISTS time_entries (
 CREATE UNIQUE INDEX IF NOT EXISTS time_entries_one_open
   ON time_entries (employee_id) WHERE clock_out IS NULL;
 CREATE INDEX IF NOT EXISTS time_entries_clock_in ON time_entries (clock_in);
+ALTER TABLE time_entries ADD COLUMN IF NOT EXISTS end_kind TEXT;
+CREATE TABLE IF NOT EXISTS availability (
+  id SERIAL PRIMARY KEY,
+  employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+  available BOOLEAN NOT NULL,
+  starts_at TIMESTAMPTZ NOT NULL,
+  ends_at TIMESTAMPTZ NOT NULL,
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (ends_at > starts_at)
+);
+CREATE INDEX IF NOT EXISTS availability_range ON availability (starts_at, ends_at);
 CREATE TABLE IF NOT EXISTS absences (
   id SERIAL PRIMARY KEY,
   employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,

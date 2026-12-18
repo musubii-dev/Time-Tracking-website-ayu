@@ -1,10 +1,11 @@
 import "server-only";
 import { db } from "./db";
-import { TIMEZONE } from "./config";
+import { dateKey, TIMEZONE } from "./config";
 
 export type Employee = { id: number; name: string; active: boolean };
 export type EmployeeStatus = Employee & {
   openSince: Date | null;
+  breakSince: Date | null; // on a break started today
   absentToday: string | null;
 };
 export type TimeEntry = {
@@ -24,7 +25,17 @@ export type Absence = {
   note: string | null;
 };
 
+export type Availability = {
+  id: number;
+  employeeName: string;
+  available: boolean;
+  startsAt: Date;
+  endsAt: Date;
+  note: string | null;
+};
+
 export const ABSENCE_KINDS = ["Sick", "Vacation", "Personal", "Other"] as const;
+export type ClockKind = "in" | "break" | "out";
 
 export async function listEmployees(includeInactive = false): Promise<Employee[]> {
   const sql = await db();
@@ -38,9 +49,21 @@ export async function listEmployees(includeInactive = false): Promise<Employee[]
 /** Active staff with whether they are clocked in now or absent today. */
 export async function employeeStatuses(today: string): Promise<EmployeeStatus[]> {
   const sql = await db();
-  const rows = await sql<{ id: number; name: string; active: boolean; open_since: Date | null; absent_kind: string | null }>`
+  const rows = await sql<{
+    id: number;
+    name: string;
+    active: boolean;
+    open_since: Date | null;
+    last_out: Date | null;
+    last_kind: string | null;
+    absent_kind: string | null;
+  }>`
     SELECT e.id, e.name, e.active,
       (SELECT t.clock_in FROM time_entries t WHERE t.employee_id = e.id AND t.clock_out IS NULL) AS open_since,
+      (SELECT t.clock_out FROM time_entries t WHERE t.employee_id = e.id AND t.clock_out IS NOT NULL
+         ORDER BY t.clock_out DESC LIMIT 1) AS last_out,
+      (SELECT t.end_kind FROM time_entries t WHERE t.employee_id = e.id AND t.clock_out IS NOT NULL
+         ORDER BY t.clock_out DESC LIMIT 1) AS last_kind,
       (SELECT a.kind FROM absences a WHERE a.employee_id = e.id AND a.date = ${today}) AS absent_kind
     FROM employees e
     WHERE e.active
@@ -50,6 +73,8 @@ export async function employeeStatuses(today: string): Promise<EmployeeStatus[]>
     name: r.name,
     active: r.active,
     openSince: r.open_since,
+    breakSince:
+      !r.open_since && r.last_kind === "break" && r.last_out && dateKey(r.last_out) === today ? r.last_out : null,
     absentToday: r.absent_kind,
   }));
 }
@@ -61,20 +86,25 @@ export async function getPinHash(employeeId: number): Promise<{ name: string; pi
   return row ? { name: row.name, pinHash: row.pin_hash } : null;
 }
 
-export async function clockIn(employeeId: number): Promise<"ok" | "already-in"> {
+export async function clockIn(employeeId: number, at: Date = new Date()): Promise<"ok" | "already-in"> {
   const sql = await db();
   const rows = await sql`
-    INSERT INTO time_entries (employee_id, clock_in) VALUES (${employeeId}, NOW())
+    INSERT INTO time_entries (employee_id, clock_in) VALUES (${employeeId}, ${at})
     ON CONFLICT (employee_id) WHERE clock_out IS NULL DO NOTHING
     RETURNING id`;
   return rows.length ? "ok" : "already-in";
 }
 
-export async function clockOut(employeeId: number): Promise<number | null> {
+/** Ends the open entry, for a break or for the day. Returns the minutes worked, or null when not clocked in. */
+export async function clockOut(
+  employeeId: number,
+  kind: "break" | "out" = "out",
+  at: Date = new Date(),
+): Promise<number | null> {
   const sql = await db();
   const [row] = await sql<{ minutes: number }>`
-    UPDATE time_entries SET clock_out = NOW()
-    WHERE employee_id = ${employeeId} AND clock_out IS NULL
+    UPDATE time_entries SET clock_out = ${at}, end_kind = ${kind}
+    WHERE employee_id = ${employeeId} AND clock_out IS NULL AND clock_in <= ${at}
     RETURNING EXTRACT(EPOCH FROM (clock_out - clock_in)) / 60 AS minutes`;
   return row ? Number(row.minutes) : null;
 }
@@ -155,4 +185,41 @@ export async function setEmployeeActive(id: number, active: boolean) {
   if (!active) {
     await sql`UPDATE time_entries SET clock_out = NOW() WHERE employee_id = ${id} AND clock_out IS NULL`;
   }
+}
+
+export async function addAvailability(
+  employeeId: number,
+  available: boolean,
+  startsAt: Date,
+  endsAt: Date,
+  note: string | null,
+) {
+  const sql = await db();
+  await sql`
+    INSERT INTO availability (employee_id, available, starts_at, ends_at, note)
+    VALUES (${employeeId}, ${available}, ${startsAt}, ${endsAt}, ${note})`;
+}
+
+export async function deleteAvailability(id: number) {
+  const sql = await db();
+  await sql`DELETE FROM availability WHERE id = ${id}`;
+}
+
+/** Availability windows that overlap the dates [from, to] in the app time zone. */
+export async function listAvailability(from: string, to: string): Promise<Availability[]> {
+  const sql = await db();
+  const rows = await sql<{ id: number; name: string; available: boolean; starts_at: Date; ends_at: Date; note: string | null }>`
+    SELECT v.id, e.name, v.available, v.starts_at, v.ends_at, v.note
+    FROM availability v JOIN employees e ON e.id = v.employee_id
+    WHERE (v.ends_at AT TIME ZONE ${TIMEZONE})::date >= ${from}
+      AND (v.starts_at AT TIME ZONE ${TIMEZONE})::date <= ${to}
+    ORDER BY v.starts_at DESC, e.name`;
+  return rows.map((r) => ({
+    id: r.id,
+    employeeName: r.name,
+    available: r.available,
+    startsAt: r.starts_at,
+    endsAt: r.ends_at,
+    note: r.note,
+  }));
 }
