@@ -79,9 +79,12 @@ export function discordConfigured(): boolean {
 }
 
 /** Posts lines to the Discord channel, split into messages under Discord's 2000-character limit. */
-export async function sendDiscord(lines: string[]): Promise<void> {
+export async function sendDiscord(
+  lines: string[],
+  channel = process.env.DISCORD_CHANNEL_ID,
+  mentions: ("users" | "everyone")[] = ["users"],
+): Promise<void> {
   const token = process.env.DISCORD_BOT_TOKEN;
-  const channel = process.env.DISCORD_CHANNEL_ID;
   if (!token || !channel) throw new Error("Discord is not set up (DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID).");
   const chunks: string[] = [];
   for (const line of lines) {
@@ -93,7 +96,7 @@ export async function sendDiscord(lines: string[]): Promise<void> {
     const res = await fetch(`https://discord.com/api/v10/channels/${encodeURIComponent(channel)}/messages`, {
       method: "POST",
       headers: { Authorization: `Bot ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ content, allowed_mentions: { parse: ["users"] } }),
+      body: JSON.stringify({ content, allowed_mentions: { parse: mentions } }),
     });
     if (!res.ok) throw new Error(`Discord said ${res.status}: ${(await res.text()).slice(0, 200)}`);
   }
@@ -209,4 +212,12 @@ export function startAlertTimer() {
     runInBackground(() => checkAlerts()).catch((e) => console.error("[alerts]", e instanceof Error ? e.message : e));
   setTimeout(run, 30_000);
   globalThis.__alertTimer = setInterval(run, 10 * 60_000);
+}
+
+/** Tells #general (DISCORD_GENERAL_CHANNEL_ID) that someone marked themselves absent, pinging @here. */
+export async function announceAbsence(name: string, kind: string, note: string | null): Promise<void> {
+  const channel = process.env.DISCORD_GENERAL_CHANNEL_ID;
+  if (!process.env.DISCORD_BOT_TOKEN || !channel) return;
+  const line = `@here 🙋 **${name}** marked absent today: ${kind}${note ? ` (${note})` : ""}`;
+  await sendDiscord([line], channel, ["everyone"]).catch((e) => console.error("[absence] Discord:", e));
 }
