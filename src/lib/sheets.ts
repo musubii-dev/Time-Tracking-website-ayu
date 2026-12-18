@@ -24,6 +24,9 @@ export type Order = {
   sheetNote: string; // note typed in the SKU or Purchase Date cell, e.g. "ask to cancel"
   comment: string;
   sourcingType: string; // "Dropship", "Label Only", "Stocked"…
+  revenue: number; // JPY
+  profit: number; // JPY, from the sheet
+  profitTax: number; // JPY, profit with the tax refund ("w/Tax")
 };
 
 /** Stable id for one row: an order can hold several items. */
@@ -43,6 +46,11 @@ export const STATUSES = ["To buy", "Label only", "Purchased", "Stocked", "Labele
 
 /** Label for rows with no "In Charge of" name. */
 export const UNASSIGNED = "Unassigned";
+
+/** Bought, not refunded, with a product cost: its sheet profit is real (unbought rows show a fake margin). */
+export function hasRealProfit(o: Order): boolean {
+  return isSpent(o) && o.total > 0 && o.status !== "Refunded" && Boolean(o.soldDate);
+}
 
 /** Bought and paid for: counts towards spend. */
 export function isSpent(o: Order): boolean {
@@ -80,6 +88,9 @@ const FIELDS = {
   outOfStock: ["out of stock"],
   status: ["status"],
   sourcingType: ["sourcing type"],
+  revenue: ["revenue"], // "Revenue (￥)" comes before "Revenue ($)"
+  profit: ["profit"],
+  profitTax: ["w tax"],
 } as const;
 type Field = keyof typeof FIELDS;
 
@@ -98,7 +109,7 @@ function clean(v: unknown): string {
 
 function toNumber(v: string): number {
   if (!v) return 0;
-  const negative = /^-|-[¥$]|\(.*\)/.test(v);
+  const negative = /-\s*[¥$]?\s*\d|\(.*\)/.test(v); // "-¥519", "¥-693", "(519)"
   const n = Number(v.replace(/[^0-9.]/g, ""));
   return Number.isFinite(n) ? (negative ? -n : n) : 0;
 }
@@ -194,6 +205,9 @@ export function toOrders(rows: string[][], fields: Field[]): Order[] {
         .join(" · "),
       comment: get("comment"),
       sourcingType: get("sourcingType"),
+      revenue: toNumber(get("revenue")),
+      profit: toNumber(get("profit")),
+      profitTax: toNumber(get("profitTax")),
     });
   }
   return out.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || b.orderId.localeCompare(a.orderId));
@@ -334,6 +348,9 @@ function demoOrders(): Order[] {
           : "",
       comment: "",
       sourcingType: "Dropship",
+      revenue: Math.round(price * 1.4),
+      profit: Math.round(price * 0.25),
+      profitTax: Math.round(price * 0.32),
     });
   }
   return orders.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));

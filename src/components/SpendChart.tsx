@@ -24,9 +24,11 @@ function barPath(x: number, y: number, w: number, h: number) {
 export default function SpendChart({
   data,
   currency,
+  label = "Purchase spend by month",
 }: {
   data: Point[];
   currency: string;
+  label?: string;
 }) {
   const fmt = new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -45,7 +47,7 @@ export default function SpendChart({
 
   return (
     <div className="chart">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Purchase spend by month">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
         {ticks.map((t) => {
           const y = PAD.top + innerH * (1 - t);
           return (
@@ -97,7 +99,7 @@ export default function SpendChart({
         </div>
       )}
       <table className="sr-only">
-        <caption>Spend by month</caption>
+        <caption>{label}</caption>
         <tbody>
           {data.map((d) => (
             <tr key={d.label}>
