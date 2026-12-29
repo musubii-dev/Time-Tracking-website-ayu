@@ -116,7 +116,7 @@ export default function SourceCard({ card, people }: { card: CardData; people: s
         {card.costLabel && <span className="muted">{card.costLabel}</span>}
       </div>
       {card.picks && (
-        <div className="pick" title={`From /jp-sourcing-check, JP Availability ${card.picks.checked}. ${card.picks.status}`}>
+        <div className="pick" title={`From the JP sourcing check of ${card.picks.checked}. ${card.picks.status}`}>
           <Pick p={card.picks.best} label="Best pick" />
           {card.picks.others.length > 0 && (
             <details>
