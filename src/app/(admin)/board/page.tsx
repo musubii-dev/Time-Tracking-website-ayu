@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
+import MenuFilter from "@/components/MenuFilter";
 import PersonFilter from "@/components/PersonFilter";
 import SheetNotice from "@/components/SheetNotice";
 import { bidEndOf, cancelSince, discordConfigured } from "@/lib/alerts";
@@ -210,17 +211,15 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
             </h2>
             <span className="hint">Newest first</span>
           </div>
-          <nav className="pill-tabs" aria-label="Notification type">
-            {KINDS.map((k) => (
-              <Link
-                key={k.value}
-                href={href({ notif: k.value })}
-                aria-current={notif === k.value ? "page" : undefined}
-              >
-                {k.label} <span>{k.value === "all" ? feed.length : feed.filter((f) => f.kind === k.value).length}</span>
-              </Link>
-            ))}
-          </nav>
+          <MenuFilter
+            name="Type"
+            options={KINDS.map((k) => ({
+              label: k.label,
+              href: href({ notif: k.value }),
+              count: k.value === "all" ? feed.length : feed.filter((f) => f.kind === k.value).length,
+              current: notif === k.value,
+            }))}
+          />
           {shownFeed.length === 0 ? (
             <p className="empty">All clear. 🎉</p>
           ) : (
