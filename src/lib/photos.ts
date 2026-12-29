@@ -4,7 +4,9 @@ import { db } from "./db";
 /** What a photo can be looked up from: the eBay listing, or a Mercari / Yahoo link in the sheet or notes. */
 export type PhotoSource = { key: string; ebayItemId: string; text: string };
 
-const RETRY_MS = 7 * 86_400_000; // items with no photo found are tried again after a week
+// Items with no photo are tried again later: soon while the eBay API is set up (a new listing photo may come),
+// weekly without it (only sheet links can give one then).
+const retryMs = () => (process.env.EBAY_CLIENT_ID && process.env.EBAY_CLIENT_SECRET ? 6 * 3_600_000 : 7 * 86_400_000);
 const MAX_LOOKUPS = 24; // per page load, so a cold cache can't stall the page
 const TIMEOUT_MS = 4000;
 
@@ -89,7 +91,7 @@ export async function itemPhotos(sources: PhotoSource[]): Promise<Map<string, st
   for (const s of sources) {
     const row = cached.get(s.key);
     if (row?.url) out.set(s.key, row.url);
-    else if (!row || Date.now() - row.checked_at.getTime() > RETRY_MS) todo.push(s);
+    else if (!row || Date.now() - row.checked_at.getTime() > retryMs()) todo.push(s);
   }
   const found = await Promise.all(todo.slice(0, MAX_LOOKUPS).map(async (s) => [s.key, await lookup(s)] as const));
   for (const [key, url] of found) {
