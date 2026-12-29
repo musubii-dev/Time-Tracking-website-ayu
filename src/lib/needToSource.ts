@@ -33,13 +33,3 @@ export function daysLeft(item: ToBuyItem, today: string): number | null {
   if (!item.o.sourceBy) return null;
   return Math.round((Date.parse(item.o.sourceBy) - Date.parse(today)) / 86400000);
 }
-
-/** Lower = needs attention sooner: cancel, then waiting for buyer, then bidding, then overdue / due soon. */
-export function urgency(item: ToBuyItem, today: string): number {
-  const rank: Record<string, number> = { cancel: 0, waiting: 1, bid: 2 };
-  if (item.decision && item.decision in rank) return rank[item.decision];
-  const left = daysLeft(item, today);
-  if (left !== null && left <= 0) return 3;
-  if (item.decision === null) return 4;
-  return 5; // decided "buy"
-}

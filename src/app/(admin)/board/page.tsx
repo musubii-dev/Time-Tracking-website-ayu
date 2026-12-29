@@ -1,24 +1,35 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
+import PersonFilter from "@/components/PersonFilter";
 import SheetNotice from "@/components/SheetNotice";
 import { bidEndOf, cancelSince, discordConfigured } from "@/lib/alerts";
+import { isAdmin, requireUser } from "@/lib/auth";
 import { dateKey, formatDate, formatMoney, TIMEZONE } from "@/lib/config";
-import { daysLeft, toBuyItems } from "@/lib/needToSource";
-import { getOrders, orderKey, UNASSIGNED, type Order } from "@/lib/sheets";
-import PersonFilter from "@/components/PersonFilter";
-import { isAdmin } from "@/lib/auth";
+import { daysLeft, toBuyItems, type ToBuyItem } from "@/lib/needToSource";
+import { itemPhotos } from "@/lib/photos";
 import { myPeopleFilter } from "@/lib/prefs";
+import { getOrders, orderKey, UNASSIGNED } from "@/lib/sheets";
+import { ACTOR_COOKIE, DECISION_LABEL } from "@/lib/sourcing";
+import { listEmployees } from "@/lib/time";
 import { testDiscord } from "./actions";
+import ActorPicker from "./ActorPicker";
+import SourceCard, { type CardData } from "./SourceCard";
 
-const SHIP_STATUSES: Record<string, string> = { "Label only": "Make label", Purchased: "On the way", Stocked: "In stock", Labeled: "Labeled" };
-const LIMIT = 40;
-
-type Card = {
-  key: string;
-  o: Order;
-  who: string;
-  badge?: { label: string; tone: string };
-  note?: string;
-};
+const VIEWS = [
+  { value: "all", label: "All" },
+  { value: "new", label: "To decide" },
+  { value: "buy", label: "Buy" },
+  { value: "bid", label: "Bidding" },
+] as const;
+type View = (typeof VIEWS)[number]["value"];
+const KINDS = [
+  { value: "all", label: "All" },
+  { value: "cancel", label: "Cancel" },
+  { value: "waiting", label: "Waiting for buyer" },
+  { value: "bid", label: "Bid ending" },
+  { value: "overdue", label: "Overdue" },
+] as const;
+type Kind = Exclude<(typeof KINDS)[number]["value"], "all">;
 
 const when = new Intl.DateTimeFormat("en-US", {
   timeZone: TIMEZONE,
@@ -29,184 +40,194 @@ const when = new Intl.DateTimeFormat("en-US", {
   hour12: false,
 });
 
-function daysUntil(key: string | null, today: string): number | null {
-  return key ? Math.round((Date.parse(key) - Date.parse(today)) / 86400000) : null;
-}
-
-function dueBadge(left: number | null, by: string | null, verb: string): { label: string; tone: string } | undefined {
+function dueBadge(left: number | null, by: string | null): { label: string; tone: string } | undefined {
   if (left === null || !by) return undefined;
   if (left < 0) return { label: `Overdue ${-left}d`, tone: "bad" };
-  if (left === 0) return { label: `${verb} today`, tone: "bad" };
+  if (left === 0) return { label: "Buy today", tone: "bad" };
   if (left <= 2) return { label: `${left}d left`, tone: "warn" };
   return { label: `By ${formatDate(by)}`, tone: "lav" };
 }
 
-export default async function BoardPage({ searchParams }: { searchParams: Promise<{ sent?: string }> }) {
+export default async function BoardPage({ searchParams }: { searchParams: Promise<{ view?: string; notif?: string; sent?: string }> }) {
   const sp = await searchParams;
+  const view: View = VIEWS.some((v) => v.value === sp.view) ? (sp.view as View) : "all";
+  const notif = KINDS.some((k) => k.value === sp.notif) ? (sp.notif as Kind | "all") : "all";
   const today = dateKey();
   const now = new Date();
-  const { orders, source, error } = await getOrders();
+  const user = await requireUser();
+  const actor = (await cookies()).get(ACTOR_COOKIE)?.value ?? "";
+  const [{ orders, source, error }, employees] = await Promise.all([getOrders(), listEmployees()]);
   const items = await toBuyItems(orders);
   const since = await cancelSince(items);
 
-  const toSource: Card[] = [];
-  const waiting: Card[] = [];
-  const cancel: Card[] = [];
-  for (const i of items) {
-    const key = orderKey(i.o);
-    const who = i.assignee || UNASSIGNED;
-    const note = [i.o.sheetNote, i.st?.note].filter(Boolean).join(" · ");
-    if (i.decision === "cancel") {
-      const start = since.get(key);
-      const hoursLeft = start ? 24 - (now.getTime() - start.getTime()) / 3_600_000 : null;
-      cancel.push({
-        key,
-        o: i.o,
-        who,
-        note,
-        badge:
-          hoursLeft === null
-            ? { label: "Cancel within 24h", tone: "bad" }
-            : hoursLeft <= 0
-              ? { label: "Over 24h!", tone: "bad" }
-              : { label: `${Math.ceil(hoursLeft)}h left`, tone: hoursLeft <= 6 ? "bad" : "warn" },
-      });
-    } else if (i.decision === "waiting") {
-      waiting.push({ key, o: i.o, who, note, badge: dueBadge(daysLeft(i, today), i.o.sourceBy, "Buy") });
-    } else {
-      const end = bidEndOf(i, now);
+  const people = [...new Set([...orders.map((o) => o.owner), ...employees.map((e) => e.name), ...items.map((i) => i.assignee)])]
+    .filter((n) => n && n !== UNASSIGNED)
+    .sort((a, b) => a.localeCompare(b));
+  const whoOf = (i: ToBuyItem) => i.assignee || UNASSIGNED;
+  const chosen = new Set((await myPeopleFilter()).filter((p) => p === UNASSIGNED || people.includes(p)));
+  const mine = chosen.size ? items.filter((i) => chosen.has(whoOf(i))) : items;
+
+  const photos = await itemPhotos(
+    mine.map((i) => ({
+      key: orderKey(i.o),
+      ebayItemId: i.o.ebayItemId,
+      text: [i.o.url, i.o.sheetNote, i.st?.note].filter(Boolean).join(" "),
+    })),
+  );
+  const card = (i: ToBuyItem, badge?: CardData["badge"], extra?: string): CardData => ({
+    photo: photos.get(orderKey(i.o)) ?? null,
+    key: orderKey(i.o),
+    orderId: i.o.orderId,
+    item: i.o.item,
+    jpKeyword: i.o.jpKeyword,
+    url: i.o.url,
+    orderUrl: i.o.orderUrl,
+    costLabel: i.o.total ? formatMoney(i.o.total) : "",
+    badge,
+    sheetNote: i.o.sheetNote,
+    sheetOwner: i.o.owner,
+    assigneeValue: i.st && i.st.assignee !== null ? i.st.assignee : "__sheet",
+    decision: i.decision,
+    fromSheet: i.fromSheet,
+    note: i.st?.note ?? "",
+    updatedLabel: [
+      extra,
+      i.st && !i.fromSheet
+        ? `${i.decision ? DECISION_LABEL[i.decision] : "Updated"} by ${i.st.updatedBy ?? "—"} · ${when.format(i.st.updatedAt)}`
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  });
+
+  // Left: everything still to buy, except items waiting for the buyer or being cancelled (those are notifications).
+  const open = mine.filter((i) => i.decision !== "cancel" && i.decision !== "waiting");
+  const inView = (i: ToBuyItem, v: View) => (v === "all" ? true : v === "new" ? i.decision === null : i.decision === v);
+  const toSource = open
+    .filter((i) => inView(i, view))
+    .sort((a, b) => (a.o.sourceBy ?? "9999").localeCompare(b.o.sourceBy ?? "9999"))
+    .map((i) => {
+      const end = i.decision === "bid" ? bidEndOf(i, now) : null;
       const badge =
         i.decision === "bid"
           ? { label: end ? `Bid ends ${when.format(end)}` : "Bidding", tone: "info" }
-          : (dueBadge(daysLeft(i, today), i.o.sourceBy, "Buy") ?? { label: "To decide", tone: "lav" });
-      toSource.push({ key, o: i.o, who, note, badge });
+          : (dueBadge(daysLeft(i, today), i.o.sourceBy) ?? { label: i.decision === "buy" ? "Buy" : "To decide", tone: "lav" });
+      return card(i, badge);
+    });
+
+  // Right: one alert per item, the most urgent kind, newest first.
+  const feed: { at: number; kind: Kind; card: CardData }[] = [];
+  for (const i of mine) {
+    const left = daysLeft(i, today);
+    const end = i.decision === "bid" ? bidEndOf(i, now) : null;
+    if (i.decision === "cancel") {
+      const start = since.get(orderKey(i.o)) ?? i.st?.updatedAt ?? now;
+      const hoursLeft = 24 - (now.getTime() - start.getTime()) / 3_600_000;
+      const badge =
+        hoursLeft <= 0
+          ? { label: "Cancel – over 24h!", tone: "bad" }
+          : { label: `Cancel – ${Math.ceil(hoursLeft)}h left`, tone: hoursLeft <= 6 ? "bad" : "warn" };
+      feed.push({ at: start.getTime(), kind: "cancel", card: card(i, badge, `Since ${when.format(start)}`) });
+    } else if (i.decision === "waiting") {
+      const at = i.st?.updatedAt ?? (i.o.soldDate ? new Date(i.o.soldDate) : now);
+      feed.push({ at: at.getTime(), kind: "waiting", card: card(i, { label: "Waiting for buyer", tone: "warn" }, `Since ${when.format(at)}`) });
+    } else if (end && end.getTime() - now.getTime() < 24 * 3_600_000) {
+      const ended = end <= now;
+      feed.push({
+        at: end.getTime(),
+        kind: "bid",
+        card: card(i, { label: ended ? "Bid ended" : `Bid ends ${when.format(end)}`, tone: ended ? "bad" : "info" }),
+      });
+    } else if (left !== null && left <= 0 && i.o.sourceBy) {
+      feed.push({ at: Date.parse(i.o.sourceBy), kind: "overdue", card: card(i, dueBadge(left, i.o.sourceBy)) });
     }
   }
-  const toShip: Card[] = orders
-    .filter((o) => o.status in SHIP_STATUSES)
-    .map((o) => ({
-      key: orderKey(o),
-      o,
-      who: o.owner || UNASSIGNED,
-      badge: dueBadge(daysUntil(o.shipBy, today), o.shipBy, "Ship") ?? { label: SHIP_STATUSES[o.status], tone: "info" },
-      note: SHIP_STATUSES[o.status],
-    }));
+  feed.sort((a, b) => b.at - a.at);
 
-  const all = [...toSource, ...waiting, ...cancel, ...toShip];
-  const people = [...new Set(all.map((c) => c.who))].sort(
-    (a, b) => Number(a === UNASSIGNED) - Number(b === UNASSIGNED) || a.localeCompare(b),
-  );
-  const chosen = new Set((await myPeopleFilter()).filter((p) => people.includes(p)));
-  const mine = (list: Card[]) => (chosen.size ? list.filter((c) => chosen.has(c.who)) : list);
-  const byDate = (pick: (c: Card) => string | null) => (a: Card, b: Card) =>
-    (pick(a) ?? "9999").localeCompare(pick(b) ?? "9999");
-
-  const columns = [
-    {
-      id: "cancel",
-      title: "Cancel",
-      hint: "Cancel on eBay within 24h",
-      tone: "bad",
-      cards: mine(cancel).sort(byDate((c) => c.o.soldDate)),
-      more: "/to-source?view=cancel",
-    },
-    {
-      id: "waiting",
-      title: "Waiting for buyer",
-      hint: "Asked the buyer, no reply yet",
-      tone: "warn",
-      cards: mine(waiting).sort(byDate((c) => c.o.sourceBy)),
-      more: "/to-source?view=waiting",
-    },
-    {
-      id: "source",
-      title: "Need to source",
-      hint: "Sold, not bought yet",
-      tone: "lav",
-      cards: mine(toSource).sort(byDate((c) => c.o.sourceBy)),
-      more: "/to-source?view=all",
-    },
-    {
-      id: "ship",
-      title: "Need to ship",
-      hint: "Bought, not shipped yet",
-      tone: "info",
-      cards: mine(toShip).sort(byDate((c) => c.o.shipBy)),
-      more: "/purchases",
-    },
-  ];
-
+  const shownFeed = notif === "all" ? feed : feed.filter((f) => f.kind === notif);
+  const href = (p: { view?: View; notif?: Kind | "all" }) => {
+    const q = new URLSearchParams();
+    const v = p.view ?? view;
+    const n = p.notif ?? notif;
+    if (v !== "all") q.set("view", v);
+    if (n !== "all") q.set("notif", n);
+    return q.size ? `/board?${q}` : "/board";
+  };
 
   return (
     <>
       <div className="topbar">
         <div>
           <h1>Overview</h1>
-          <p className="subtitle">What needs doing now, and who is in charge</p>
+          <p className="subtitle">What to buy now, and what needs attention</p>
         </div>
+        {user.admin && <ActorPicker actor={actor} people={people} />}
       </div>
 
       <SheetNotice source={source} error={error} />
 
       <PersonFilter
-        options={people.map((p) => ({ value: p, count: all.filter((c) => c.who === p).length }))}
+        options={[UNASSIGNED, ...people].map((p) => ({
+          value: p,
+          label: p === UNASSIGNED ? "General (no one)" : undefined,
+          count: items.filter((i) => whoOf(i) === p).length,
+        }))}
         selected={[...chosen]}
       />
 
-      <section className="board">
-        {columns.map((col) => (
-          <div className={`card board-col board-${col.tone}`} key={col.id}>
-            <div className="board-head">
-              <h2>
-                {col.title} <span className="tab-count">{col.cards.length}</span>
-              </h2>
-              <span className="hint">{col.hint}</span>
-            </div>
-            {col.cards.length === 0 ? (
-              <p className="empty">Nothing here. 🎉</p>
-            ) : (
-              <ul className="board-list">
-                {col.cards.slice(0, LIMIT).map((c) => (
-                  <li key={`${col.id}-${c.key}`} className="board-card">
-                    <div className="board-top">
-                      {c.badge && <span className={`badge ${c.badge.tone}`}>{c.badge.label}</span>}
-                      {col.id === "ship" && c.o.sourcingType && c.o.sourcingType !== "Dropship" && (
-                        <span className="badge lav">{c.o.sourcingType}</span>
-                      )}
-                      <span className="board-who">{c.who}</span>
-                    </div>
-                    <div className="board-item">
-                      {c.o.url ? (
-                        <a href={c.o.url} target="_blank" rel="noreferrer">
-                          {c.o.item}
-                        </a>
-                      ) : (
-                        c.o.item
-                      )}
-                    </div>
-                    {c.o.jpKeyword && c.o.jpKeyword !== c.o.item && <div className="jp-kw">{c.o.jpKeyword}</div>}
-                    <div className="board-links">
-                      {c.o.orderUrl ? (
-                        <a href={c.o.orderUrl} target="_blank" rel="noreferrer">
-                          eBay order {c.o.orderId} ↗
-                        </a>
-                      ) : (
-                        <span className="muted">Order {c.o.orderId}</span>
-                      )}
-                      {c.o.total > 0 && <span className="muted">{formatMoney(c.o.total)}</span>}
-                    </div>
-                    {c.note && col.id !== "ship" && <div className="board-note">{c.note}</div>}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {col.cards.length > LIMIT && (
-              <Link className="hint board-more" href={col.more}>
-                +{col.cards.length - LIMIT} more →
-              </Link>
-            )}
+      <section className="board board-2">
+        <div className="card board-col board-lav">
+          <div className="board-head">
+            <h2>
+              Need to source <span className="tab-count">{open.length}</span>
+            </h2>
+            <nav className="view-tabs" aria-label="Decision">
+              {VIEWS.map((v) => (
+                <Link key={v.value} href={href({ view: v.value })} aria-current={view === v.value ? "page" : undefined}>
+                  {v.label} <span className="tab-count">{open.filter((i) => inView(i, v.value)).length}</span>
+                </Link>
+              ))}
+            </nav>
           </div>
-        ))}
+          {toSource.length === 0 ? (
+            <p className="empty">Nothing here. 🎉</p>
+          ) : (
+            <ul className="board-list board-grid">
+              {toSource.map((c) => (
+                <SourceCard key={c.key} card={c} people={people} />
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="card board-col board-warn">
+          <div className="board-head">
+            <h2>
+              Notifications <span className="tab-count">{feed.length}</span>
+            </h2>
+            <span className="hint">Newest first</span>
+          </div>
+          <nav className="pill-tabs" aria-label="Notification type">
+            {KINDS.map((k) => (
+              <Link
+                key={k.value}
+                href={href({ notif: k.value })}
+                aria-current={notif === k.value ? "page" : undefined}
+              >
+                {k.label} <span>{k.value === "all" ? feed.length : feed.filter((f) => f.kind === k.value).length}</span>
+              </Link>
+            ))}
+          </nav>
+          {shownFeed.length === 0 ? (
+            <p className="empty">All clear. 🎉</p>
+          ) : (
+            <ul className="board-list">
+              {shownFeed.map((f) => (
+                <SourceCard key={f.card.key} card={f.card} people={people} />
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
 
       <div className="card board-discord">

@@ -1622,3 +1622,108 @@ a.link {
   color: var(--ink);
   font-size: 14px;
 }
+
+/* Overview: Need to source (wide) + Notifications */
+.board.board-2 {
+  grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+}
+@media (max-width: 1100px) {
+  .board.board-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.board-2 .board-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.board-2 .board-head .hint {
+  margin: 0;
+}
+.board-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  align-items: start;
+}
+.board-list {
+  max-height: 75vh;
+}
+.board-top form {
+  flex-shrink: 0;
+}
+.board-note {
+  overflow-wrap: anywhere;
+}
+.board-assign {
+  max-width: 160px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 3px 6px;
+  background: white;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-2);
+}
+.board-buttons {
+  margin-top: 8px;
+}
+.board-buttons .src-btn {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+.board-card .src-note-form {
+  margin-top: 6px;
+}
+.board-body {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.board-text {
+  min-width: 0;
+  flex: 1;
+}
+.board-photo {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--blue-50);
+  border: 1px solid var(--line);
+}
+/* Pill tabs (like a filter chip row) */
+.pill-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.pill-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: white;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.pill-tabs a span {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.pill-tabs a[aria-current="page"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: white;
+}
+.pill-tabs a[aria-current="page"] span {
+  color: rgba(255, 255, 255, 0.7);
+}
