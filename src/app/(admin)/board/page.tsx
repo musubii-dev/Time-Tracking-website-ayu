@@ -79,8 +79,19 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     })),
   );
   const picks = await jpPicks(mine.map((i) => ({ ebayItemId: i.o.ebayItemId, profitTax: i.o.profitTax })));
+  // No photo of the sold item? Show the best JP pick's listing photo instead.
+  const pickPhotos = await itemPhotos(
+    mine.flatMap((i) => {
+      const url = picks.get(i.o.ebayItemId)?.best?.url;
+      return url && !photos.has(orderKey(i.o)) ? [{ key: `pick:${url}`, ebayItemId: "", text: url }] : [];
+    }),
+  );
+  const photoOf = (i: ToBuyItem) => {
+    const url = picks.get(i.o.ebayItemId)?.best?.url;
+    return photos.get(orderKey(i.o)) ?? (url ? pickPhotos.get(`pick:${url}`) : undefined) ?? null;
+  };
   const card = (i: ToBuyItem, badge?: CardData["badge"], extra?: string): CardData => ({
-    photo: photos.get(orderKey(i.o)) ?? null,
+    photo: photoOf(i),
     picks: picks.get(i.o.ebayItemId) ?? null,
     key: orderKey(i.o),
     orderId: i.o.orderId,

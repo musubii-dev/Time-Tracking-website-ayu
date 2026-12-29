@@ -50,9 +50,13 @@ export function mercariPhoto(text: string): string | null {
 }
 
 async function fromYahoo(text: string): Promise<string | null> {
-  const m = text.match(/auctions\.yahoo\.co\.jp\/jp\/auction\/([a-z]?\d{6,})/i);
+  const m =
+    text.match(/https:\/\/paypayfleamarket\.yahoo\.co\.jp\/item\/z\w{6,}/)?.[0] ??
+    text.match(/https:\/\/jp\.mercari\.com\/shops\/product\/\w{10,}/)?.[0] ??
+    text.match(/auctions\.yahoo\.co\.jp\/jp\/auction\/([a-z]?\d{6,})/i)?.[1];
   if (!m) return null;
-  const res = await fetch(`https://auctions.yahoo.co.jp/jp/auction/${m[1]}`, {
+  // PayPay Fleamarket and Mercari Shops pages carry their photo in og:image, like Yahoo! Auctions.
+  const res = await fetch(m.startsWith("https://") ? m : `https://auctions.yahoo.co.jp/jp/auction/${m}`, {
     headers: { "User-Agent": "Mozilla/5.0" },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
