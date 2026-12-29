@@ -219,7 +219,7 @@ function colLetter(i: number): string {
   return s;
 }
 
-function credentials(): { client_email: string; private_key: string } | null {
+export function credentials(): { client_email: string; private_key: string } | null {
   const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
   if (!raw) return null;
   const text = raw.trim().startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8");

@@ -6,6 +6,7 @@ import { bidEndOf, cancelSince, discordConfigured } from "@/lib/alerts";
 import { isAdmin, requireUser } from "@/lib/auth";
 import { dateKey, formatDate, formatMoney, TIMEZONE } from "@/lib/config";
 import { daysLeft, toBuyItems, type ToBuyItem } from "@/lib/needToSource";
+import { jpPicks } from "@/lib/jpPicks";
 import { itemPhotos } from "@/lib/photos";
 import { myPeopleFilter } from "@/lib/prefs";
 import { getOrders, orderKey, UNASSIGNED } from "@/lib/sheets";
@@ -74,8 +75,10 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       text: [i.o.url, i.o.sheetNote, i.st?.note].filter(Boolean).join(" "),
     })),
   );
+  const picks = await jpPicks(mine.map((i) => ({ ebayItemId: i.o.ebayItemId, profitTax: i.o.profitTax })));
   const card = (i: ToBuyItem, badge?: CardData["badge"], extra?: string): CardData => ({
     photo: photos.get(orderKey(i.o)) ?? null,
+    picks: picks.get(i.o.ebayItemId) ?? null,
     key: orderKey(i.o),
     orderId: i.o.orderId,
     item: i.o.item,
