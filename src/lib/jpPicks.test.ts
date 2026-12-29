@@ -27,7 +27,7 @@ test("multi-line cells become one listing per line, grouped by eBay item id", ()
 });
 
 test("profit after buying adds back the 10% tax refund on the price", () => {
-  assert.equal(profitAfter(15046, 11000), 15046 - 11000 + 1000);
+  assert.equal(profitAfter(18265, 12500), 6765); // Canon A3100 row: Sold Log w/Tax at ¥12,500 cost
 });
 
 test("a clean listing beats cheaper ones with stated problems; over-budget goes last", () => {

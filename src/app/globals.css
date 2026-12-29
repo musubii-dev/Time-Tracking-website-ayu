@@ -1643,11 +1643,6 @@ a.link {
 .board-2 .board-head .hint {
   margin: 0;
 }
-.board-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  align-items: start;
-}
 .board-list {
   max-height: 75vh;
 }
@@ -1806,4 +1801,63 @@ a.link {
 .notif-urgent {
   background: var(--bad);
   color: white;
+}
+
+/* Need to source: one order per row, like the sheet */
+.board-list.board-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-height: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.board-rows > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.5fr) minmax(220px, 0.8fr);
+  gap: 16px;
+  align-items: start;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  padding: 10px 14px;
+}
+.board-rows > li:first-child {
+  border-top: 0;
+}
+.board-rows-head {
+  background: var(--blue-50);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 8px 14px !important;
+}
+.board-rows .pick {
+  margin-top: 0;
+}
+.board-rows .pick-none {
+  padding: 8px 0;
+  background: none;
+  border: 0;
+}
+.board-rows .board-buttons {
+  margin-top: 0;
+}
+.board-rows .src-act .src-note-form {
+  margin-top: 6px;
+}
+.board-list:not(.board-rows) .pick-none {
+  display: none;
+}
+@media (max-width: 900px) {
+  .board-rows > li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .board-rows-head {
+    display: none !important;
+  }
 }

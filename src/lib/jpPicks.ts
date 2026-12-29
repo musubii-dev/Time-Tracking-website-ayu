@@ -141,18 +141,18 @@ export function parseBestPickRows(rows: string[][]): Map<string, BestRow> {
             rank: 1,
           }
         : null,
-      why: [at(r, "why this one"), at(r, "notes")].filter(Boolean).join(" · "),
+      why: [at(r, "profit check").replace(/^No pick$/, ""), at(r, "why this one"), at(r, "notes")].filter(Boolean).join(" · "),
     });
   }
   return out;
 }
 
 /**
- * Profit if bought at this price: the order's w/Tax profit (before any purchase) minus the price,
- * plus the consumption tax refunded on the purchase (10% tax inside a tax-included price = price / 11).
+ * Profit w/Tax if bought at this price, the way the Sold Log works it out: w/Tax = Profit + 8% of the
+ * product cost (+ 8% of fees, already in the order's w/Tax). So each yen of cost lowers w/Tax by 0.92.
  */
 export function profitAfter(profitTax: number, price: number): number {
-  return Math.round(profitTax - price + price / 11);
+  return Math.round(profitTax - price * 0.92);
 }
 
 /** Best pick across Mercari and Yahoo, judged like the skill: no stated problem, better condition, buy now, then most profit. */

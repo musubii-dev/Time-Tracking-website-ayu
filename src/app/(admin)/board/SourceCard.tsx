@@ -57,6 +57,7 @@ export default function SourceCard({ card, people }: { card: CardData; people: s
 
   return (
     <li className={`board-card ${card.decision ? `src-${card.decision}` : ""}`}>
+      <div className="src-main">
       <div className="board-top">
         {card.badge && <span className={`badge ${card.badge.tone}`}>{card.badge.label}</span>}
         <form action={assign}>
@@ -115,10 +116,14 @@ export default function SourceCard({ card, people }: { card: CardData; people: s
         </span>
         {card.costLabel && <span className="muted">{card.costLabel}</span>}
       </div>
-      {card.picks && (
+      {card.sheetNote && <div className="board-note">Sheet: {card.sheetNote}</div>}
+      {card.note && !noteOpen && <div className="board-note">📝 {card.note}</div>}
+      {card.updatedLabel && <div className="board-note muted">{card.updatedLabel}</div>}
+      </div>
+      {card.picks ? (
         <div className="pick" title={`From the JP sourcing check of ${card.picks.checked}. ${card.picks.status}`}>
           {card.picks.verdict && (
-            <span className={`badge ${/no match/i.test(card.picks.verdict) ? "bad" : /check/i.test(card.picks.verdict) ? "warn" : "good"}`}>
+            <span className={`badge ${/no match|low/i.test(card.picks.verdict) ? "bad" : /check|runner/i.test(card.picks.verdict) ? "warn" : "good"}`}>
               {card.picks.verdict}
             </span>
           )}
@@ -138,11 +143,11 @@ export default function SourceCard({ card, people }: { card: CardData; people: s
             </details>
           )}
         </div>
+      ) : (
+        <div className="pick pick-none muted">No JP check yet</div>
       )}
-      {card.sheetNote && <div className="board-note">Sheet: {card.sheetNote}</div>}
-      {card.note && !noteOpen && <div className="board-note">📝 {card.note}</div>}
-      {card.updatedLabel && <div className="board-note muted">{card.updatedLabel}</div>}
 
+      <div className="src-act">
       <div className="src-buttons board-buttons">
         {BUTTONS.map((b) => {
           const active = card.decision === b.value && !card.fromSheet;
@@ -181,6 +186,7 @@ export default function SourceCard({ card, people }: { card: CardData; people: s
           <button className="btn sm">Save</button>
         </form>
       )}
+      </div>
     </li>
   );
 }

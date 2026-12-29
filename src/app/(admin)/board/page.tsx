@@ -227,7 +227,12 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
           {toSource.length === 0 ? (
             <p className="empty">Nothing here. 🎉</p>
           ) : (
-            <ul className="board-list board-grid">
+            <ul className="board-list board-rows">
+              <li className="board-rows-head" aria-hidden="true">
+                <span>Order</span>
+                <span>Best JP pick</span>
+                <span>Decide</span>
+              </li>
               {toSource.map((c) => (
                 <SourceCard key={c.key} card={c} people={people} />
               ))}
