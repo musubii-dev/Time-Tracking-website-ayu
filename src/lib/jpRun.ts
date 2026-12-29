@@ -27,9 +27,9 @@ export type CheckResult = {
 };
 
 /** Checks one order: search, keep in-budget matches, pick the best whose w/Tax covers the Est. Ship fee. */
-export async function checkOrder(o: Order): Promise<CheckResult> {
+export async function checkOrder(o: Order, keywordOverride?: string): Promise<CheckResult> {
   const { wTax, maxBuy } = money(o);
-  const keyword = (o.jpKeyword || o.item).trim();
+  const keyword = (keywordOverride || o.jpKeyword || o.item).trim();
   const newOnly = /-\s*new\b|新品|未開封/i.test(o.item);
   const notes: string[] = [];
   let { found, errors } = await searchJapan(keyword, Math.max(maxBuy, 0));
@@ -159,6 +159,29 @@ export async function writeResults(results: CheckResult[]): Promise<{ tab: strin
   return { tab: tab.title };
 }
 
+/**
+ * JP Keyword typed in the JP Best Pick tab, per eBay item id. Staff can sharpen a keyword there
+ * (e.g. add the album name) and the next run uses it instead of the Sold Log keyword.
+ */
+export async function keywordOverrides(): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const id = process.env.JP_SOURCING_SHEET_ID;
+  const creds = credentials();
+  if (!id || !creds) return out;
+  const jwt = new JWT({ email: creds.client_email, key: creds.private_key, scopes: ["https://www.googleapis.com/auth/spreadsheets.readonly"] });
+  const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}`;
+  const meta = await jwt.request<{ sheets: { properties: { title: string } }[] }>({ url: `${base}?fields=sheets.properties(title)` });
+  const key = (t: string) => { const m = t.match(TAB)!; return `${m[1]}-${(m[2] ?? "1").padStart(3, "0")}`; };
+  const tab = meta.data.sheets.map((s) => s.properties.title).filter((t) => TAB.test(t)).sort((a, b) => key(b).localeCompare(key(a)))[0];
+  if (!tab) return out;
+  const res = await jwt.request<{ values?: string[][] }>({ url: `${base}/values/${encodeURIComponent(`'${tab.replace(/'/g, "''")}'!A1:B`)}` });
+  for (const [kw, ref] of (res.data.values ?? []).slice(1)) {
+    const item = ref?.match(/itm\/(\d{9,15})/)?.[1];
+    if (item && kw?.trim()) out.set(item, kw.trim());
+  }
+  return out;
+}
+
 // One run per item at a time, so two people clicking together don't search the same item twice.
 const running = new Set<string>();
 
@@ -169,8 +192,9 @@ export async function runJpChecks(orders: Order[]): Promise<{ results: CheckResu
   const results: CheckResult[] = [];
   const failed: string[] = [];
   try {
+    const overrides = await keywordOverrides().catch(() => new Map<string, string>());
     for (let i = 0; i < todo.length; i += 2) {
-      const batch = await Promise.allSettled(todo.slice(i, i + 2).map(checkOrder));
+      const batch = await Promise.allSettled(todo.slice(i, i + 2).map((o) => checkOrder(o, overrides.get(o.ebayItemId))));
       batch.forEach((b, j) => (b.status === "fulfilled" ? results.push(b.value) : failed.push(todo[i + j].item)));
     }
     const tab = results.length ? (await writeResults(results)).tab : undefined;

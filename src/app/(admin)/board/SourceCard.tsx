@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { JpPicks } from "@/lib/jpPicks";
 import { assign, decide } from "./actions";
+import PhotoPopup from "./PhotoPopup";
 
 export type CardData = {
   key: string;
@@ -82,10 +83,7 @@ export default function SourceCard({ card, people }: { card: CardData; people: s
         </form>
       </div>
       <div className="board-body">
-      {card.photo && (
-        // eslint-disable-next-line @next/next/no-img-element -- remote photos from eBay / Mercari / Yahoo, any size
-        <img className="board-photo" src={card.photo} alt="" loading="lazy" referrerPolicy="no-referrer" />
-      )}
+      {card.photo && <PhotoPopup src={card.photo} title={card.item} />}
       <div className="board-text">
       <div className="board-item">
         {card.url ? (
