@@ -26,7 +26,7 @@ export type CardData = {
 
 const yen = (n: number) => `${n < 0 ? "-" : ""}¥${Math.abs(n).toLocaleString("en-US")}`;
 
-function Pick({ p, label }: { p: JpPicks["best"]; label?: string }) {
+function Pick({ p, label }: { p: NonNullable<JpPicks["best"]>; label?: string }) {
   const problem = /UNTESTED|JUNK|DOES NOT|FAULTY|MISSING|NOT PLAY|ISSUE/i.test(p.operation);
   return (
     <div className="pick-line">
@@ -117,11 +117,17 @@ export default function SourceCard({ card, people }: { card: CardData; people: s
       </div>
       {card.picks && (
         <div className="pick" title={`From the JP sourcing check of ${card.picks.checked}. ${card.picks.status}`}>
-          <Pick p={card.picks.best} label="Best pick" />
-          {card.picks.others.length > 0 && (
+          {card.picks.verdict && (
+            <span className={`badge ${/no match/i.test(card.picks.verdict) ? "bad" : /check/i.test(card.picks.verdict) ? "warn" : "good"}`}>
+              {card.picks.verdict}
+            </span>
+          )}
+          {card.picks.best ? <Pick p={card.picks.best} label="Best pick" /> : <div className="pick-line">No pick in budget.</div>}
+          {card.picks.why && <div className="pick-why">{card.picks.why}</div>}
+          {(card.picks.others.length > 0 || card.picks.verdict) && (
             <details>
               <summary>
-                {card.picks.others.length} more option{card.picks.others.length > 1 ? "s" : ""} · checked {card.picks.checked}
+                {card.picks.verdict ? "Runner-up" : `${card.picks.others.length} more option${card.picks.others.length > 1 ? "s" : ""}`} · checked {card.picks.checked}
               </summary>
               {card.picks.others.map((p) => (
                 <Pick key={p.url} p={p} />

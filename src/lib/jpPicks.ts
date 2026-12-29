@@ -14,17 +14,37 @@ export type JpListing = {
 };
 
 export type JpPick = JpListing & { profitAfter: number };
-export type JpPicks = { best: JpPick; others: JpPick[]; status: string; checked: string; tabUrl: string };
+export type JpPicks = {
+  best: JpPick | null; // null = the check found nothing worth buying
+  others: JpPick[];
+  status: string;
+  checked: string;
+  tabUrl: string;
+  verdict?: string; // /jp-impv-sourcing verdict, e.g. BUY, CHECK, NO MATCH
+  why?: string;
+};
+
+/** One row of a /jp-impv-sourcing "JP Best Pick" tab. */
+export type BestRow = {
+  verdict: string;
+  best: JpListing | null;
+  profitTax: number | null; // the sheet's own "Profit w/ Tax", when it could work it out
+  runnerUp: JpListing | null;
+  why: string;
+};
 
 const PROBLEM = /UNTESTED|JUNK|DOES NOT|FAULTY|MISSING|NOT PLAY|ISSUE/i;
 const CONDITION = ["New", "Sealed", "Like new", "Good", "Fair", "Worn", "Poor"];
 const CACHE_MS = 5 * 60_000;
-let cache: { at: number; data: { byItem: Map<string, JpListing[]>; status: Map<string, string>; checked: string; tabUrl: string } } | null =
-  null;
+type Loaded = { checked: string; tabUrl: string } & (
+  | { kind: "listings"; byItem: Map<string, JpListing[]>; status: Map<string, string> }
+  | { kind: "best"; rows: Map<string, BestRow> }
+);
+let cache: { at: number; data: Loaded } | null = null;
 
-const TAB = /^(?:JP Availability|JP Impv Sourcing) (\d{4}-\d{2}-\d{2})(?: \((\d+)\))?$/;
+const TAB = /^JP (?:Availability|Impv Sourcing|Best Pick) (\d{4}-\d{2}-\d{2})(?: \((\d+)\))?$/;
 
-/** Newest result tab of /jp-sourcing-check ("JP Availability …") or /jp-impv-sourcing ("JP Impv Sourcing …"); "(n)" = later run that day. */
+/** Newest result tab ("JP Availability", "JP Impv Sourcing" or "JP Best Pick" + date); "(n)" = later run that day. */
 export function newestTab(titles: string[]): string | null {
   const key = (t: string) => {
     const m = t.match(TAB);
@@ -76,6 +96,57 @@ export function parseRows(rows: string[][]): { byItem: Map<string, JpListing[]>;
   return { byItem, status };
 }
 
+const yenNumber = (v: string | undefined): number | null => {
+  const t = (v ?? "").trim();
+  if (!/\d/.test(t) || /[a-z]/i.test(t.replace(/JPY/i, ""))) return null;
+  const n = Number(t.replace(/[^\d.-]/g, ""));
+  return Number.isFinite(n) ? n : null;
+};
+
+/** Parses a /jp-impv-sourcing "JP Best Pick" tab: one row per item with its single best listing. */
+export function parseBestPickRows(rows: string[][]): Map<string, BestRow> {
+  const out = new Map<string, BestRow>();
+  const [header, ...data] = rows;
+  const col = (name: string) => header.findIndex((h) => h.trim().toLowerCase() === name);
+  const at = (r: string[], name: string) => (col(name) < 0 ? "" : (r[col(name)] ?? "").trim());
+  for (const r of data) {
+    const id = at(r, "ebay reference").match(/itm\/(\d{9,15})/)?.[1];
+    if (!id) continue;
+    const link = at(r, "best link");
+    const price = yenNumber(at(r, "total cost (jpy)")) ?? yenNumber(at(r, "price (jpy)")) ?? 0;
+    const runner = at(r, "runner-up");
+    const runnerUrl = runner.match(/https?:\/\/\S+/)?.[0];
+    out.set(id, {
+      verdict: at(r, "verdict"),
+      best: link
+        ? {
+            platform: at(r, "platform"),
+            url: link,
+            price,
+            condition: at(r, "condition"),
+            type: at(r, "type"),
+            operation: at(r, "operation"),
+            rank: 0,
+          }
+        : null,
+      profitTax: yenNumber(at(r, "profit w/ tax (jpy)")),
+      runnerUp: runnerUrl
+        ? {
+            platform: runner.split("·")[0].trim(),
+            url: runnerUrl,
+            price: yenNumber(runner.match(/¥[\d,]+/)?.[0]) ?? 0,
+            condition: runner.split("·")[2]?.trim() ?? "",
+            type: runner.split("·")[1]?.replace(/¥[\d,]+/, "").trim() ?? "",
+            operation: runner.split("·")[3]?.trim() ?? "",
+            rank: 1,
+          }
+        : null,
+      why: [at(r, "why this one"), at(r, "notes")].filter(Boolean).join(" · "),
+    });
+  }
+  return out;
+}
+
 /**
  * Profit if bought at this price: the order's w/Tax profit (before any purchase) minus the price,
  * plus the consumption tax refunded on the purchase (10% tax inside a tax-included price = price / 11).
@@ -118,13 +189,16 @@ async function load() {
   const tab = newestTab(tabs.map((t) => t.title));
   if (!tab) return null;
   const res = await jwt.request<{ values?: string[][] }>({
-    url: `${base}/values/${encodeURIComponent(`'${tab.replace(/'/g, "''")}'!A1:O`)}`,
+    url: `${base}/values/${encodeURIComponent(`'${tab.replace(/'/g, "''")}'!A1:AZ`)}`,
   });
-  const data = {
-    ...parseRows(res.data.values ?? [[]]),
-    checked: tab.replace(/^JP (Availability|Impv Sourcing) /, ""),
+  const rows = res.data.values ?? [[]];
+  const where = {
+    checked: tab.replace(/^JP (Availability|Impv Sourcing|Best Pick) /, ""),
     tabUrl: `https://docs.google.com/spreadsheets/d/${id}/edit#gid=${tabs.find((t) => t.title === tab)!.sheetId}`,
   };
+  const data: Loaded = (rows[0] ?? []).some((h) => h.trim().toLowerCase() === "best link")
+    ? { kind: "best", rows: parseBestPickRows(rows), ...where }
+    : { kind: "listings", ...parseRows(rows), ...where };
   cache = { at: Date.now(), data };
   return data;
 }
@@ -140,6 +214,25 @@ export async function jpPicks(items: { ebayItemId: string; profitTax: number }[]
     return out;
   }
   if (!data) return out;
+  const { checked, tabUrl } = data;
+  if (data.kind === "best") {
+    for (const i of items) {
+      const row = data.rows.get(i.ebayItemId);
+      if (!row) continue;
+      const pick = (l: JpListing | null, sheetProfit: number | null): JpPick | null =>
+        l && { ...l, profitAfter: sheetProfit ?? profitAfter(i.profitTax, l.price) };
+      out.set(i.ebayItemId, {
+        best: pick(row.best, row.profitTax),
+        others: row.runnerUp ? [pick(row.runnerUp, null)!] : [],
+        status: "",
+        checked,
+        tabUrl,
+        verdict: row.verdict,
+        why: row.why,
+      });
+    }
+    return out;
+  }
   for (const i of items) {
     const ranked = rankPicks(data.byItem.get(i.ebayItemId) ?? [], i.profitTax);
     if (ranked.length) {
@@ -147,8 +240,8 @@ export async function jpPicks(items: { ebayItemId: string; profitTax: number }[]
         best: ranked[0],
         others: ranked.slice(1),
         status: data.status.get(i.ebayItemId) ?? "",
-        checked: data.checked,
-        tabUrl: data.tabUrl,
+        checked,
+        tabUrl,
       });
     }
   }

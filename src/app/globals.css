@@ -1696,36 +1696,36 @@ a.link {
   background: var(--blue-50);
   border: 1px solid var(--line);
 }
-/* Pill tabs (like a filter chip row) */
-.pill-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 12px;
+/* One-choice dropdown (MenuFilter) */
+.pfilter-clear {
+  display: inline-grid;
+  place-items: center;
 }
-.pill-tabs a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 999px;
+.menu-list {
+  width: 240px;
+  padding: 6px;
   border: 1px solid var(--line);
-  background: white;
-  font-size: 13px;
+  max-height: none;
+}
+.menu-list a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.menu-list a:hover {
+  background: var(--blue-50);
+}
+.menu-list a[aria-current="true"] {
+  background: var(--lav-100);
+  color: var(--lav-700);
   font-weight: 700;
-  color: var(--ink-2);
 }
-.pill-tabs a span {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.pill-tabs a[aria-current="page"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: white;
-}
-.pill-tabs a[aria-current="page"] span {
-  color: rgba(255, 255, 255, 0.7);
+.menu-list .tab-count {
+  margin-left: auto;
 }
 /* Best JP pick from /jp-sourcing-check */
 .pick {
@@ -1760,4 +1760,13 @@ a.link {
 }
 .pick details .pick-line {
   border-top: 1px dashed var(--line);
+}
+.pick-why {
+  margin-top: 2px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
