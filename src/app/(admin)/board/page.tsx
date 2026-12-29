@@ -15,6 +15,7 @@ import { getOrders, orderKey, UNASSIGNED } from "@/lib/sheets";
 import { ACTOR_COOKIE, DECISION_LABEL } from "@/lib/sourcing";
 import { listEmployees } from "@/lib/time";
 import { testDiscord } from "./actions";
+import JpRunControls from "./JpRunControls";
 import ActorPicker from "./ActorPicker";
 import SourceCard, { type CardData } from "./SourceCard";
 
@@ -223,6 +224,10 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
                 </Link>
               ))}
             </nav>
+            <JpRunControls
+              keys={toSource.filter((c) => !c.picks).map((c) => c.key)}
+              allKeys={toSource.map((c) => c.key)}
+            />
           </div>
           {toSource.length === 0 ? (
             <p className="empty">Nothing here. 🎉</p>
@@ -231,7 +236,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
               <li className="board-rows-head" aria-hidden="true">
                 <span>Order</span>
                 <span>Best JP pick</span>
-                <span>Decide</span>
+                <span>Status</span>
               </li>
               {toSource.map((c) => (
                 <SourceCard key={c.key} card={c} people={people} />

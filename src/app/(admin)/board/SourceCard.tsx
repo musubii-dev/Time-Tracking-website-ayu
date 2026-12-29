@@ -43,12 +43,14 @@ function Pick({ p, label }: { p: NonNullable<JpPicks["best"]>; label?: string })
   );
 }
 
-const BUTTONS = [
-  { value: "buy", label: "Buy", tone: "good" },
-  { value: "bid", label: "Bidding", tone: "info" },
-  { value: "waiting", label: "Wait for buyer", tone: "warn" },
-  { value: "cancel", label: "Cancel", tone: "bad" },
+const STATUS = [
+  { value: "buy", label: "Buy" },
+  { value: "bid", label: "Bidding" },
+  { value: "waiting", label: "Wait for buyer" },
+  { value: "cancel", label: "Cancel" },
 ] as const;
+const LABEL: Record<string, string> = Object.fromEntries(STATUS.map((o) => [o.value, o.label]));
+const TONE: Record<string, string> = { buy: "good", bid: "info", waiting: "warn", cancel: "bad" };
 
 /** One sold item to source, with its In charge and the Buy / Bid / Wait / Cancel decision. */
 export default function SourceCard({ card, people }: { card: CardData; people: string[] }) {
@@ -148,27 +150,37 @@ export default function SourceCard({ card, people }: { card: CardData; people: s
       )}
 
       <div className="src-act">
-      <div className="src-buttons board-buttons">
-        {BUTTONS.map((b) => {
-          const active = card.decision === b.value && !card.fromSheet;
-          const fromSheet = card.decision === b.value && card.fromSheet;
-          return (
-            <form action={decide} key={b.value}>
-              <input type="hidden" name="key" value={card.key} />
-              <input type="hidden" name="decision" value={active ? "" : b.value} />
-              <input type="hidden" name="note" value={card.note} />
-              <button
-                className={`src-btn ${b.tone} ${active ? "on" : ""} ${fromSheet ? "sheet" : ""}`}
-                aria-pressed={active}
-                title={active ? "Click again to clear" : fromSheet ? "Set by the sheet note; click to confirm" : undefined}
-              >
-                {b.label}
-              </button>
-            </form>
-          );
-        })}
-        <button type="button" className="src-btn" onClick={() => setNoteOpen((v) => !v)}>
-          {card.note ? "Edit note" : "Note"}
+      <div className="src-status">
+        <form action={decide}>
+          <input type="hidden" name="key" value={card.key} />
+          <input type="hidden" name="note" value={card.note} />
+          <select
+            name="decision"
+            className={`src-select ${card.decision ? `tone-${TONE[card.decision]}` : ""}`}
+            aria-label={`Status of ${card.item}`}
+            value={card.fromSheet ? `sheet:${card.decision}` : (card.decision ?? "")}
+            onChange={(e) => {
+              // "sheet:x" is the sheet's own value; choosing it again just keeps following the sheet.
+              if (!e.currentTarget.value.startsWith("sheet:")) e.currentTarget.form?.requestSubmit();
+            }}
+          >
+            <option value="">To decide</option>
+            {card.fromSheet && card.decision && <option value={`sheet:${card.decision}`}>{LABEL[card.decision]} (sheet)</option>}
+            {STATUS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </form>
+        <button
+          type="button"
+          className={`src-note-btn ${card.note ? "on" : ""}`}
+          onClick={() => setNoteOpen((v) => !v)}
+          aria-label={card.note ? "Edit note" : "Add note"}
+          title={card.note ? "Edit note" : "Add note"}
+        >
+          📝
         </button>
       </div>
       {noteOpen && (

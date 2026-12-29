@@ -29,7 +29,8 @@ const TIMEOUT_MS = 12_000;
 const NOT_THE_ITEM =
   /カタログ|説明書|取扱説明|マニュアル|雑誌|空箱|箱のみ|外箱のみ|ケースのみ|カバー|ストラップ|まとめ|まとめ売り|\d+点セット|部品取り|パーツのみ|互換|対応|用ケース|用ストラップ|ジャンクパーツ/;
 const JUNK = /ジャンク|動作未確認|未確認|通電のみ|故障|不良|現状品|現状渡し|難あり|訳あり|部品取り|欠品/;
-const WORKING = /動作確認済|動作品|動作良好|動作OK|正常動作|完動|通電確認済|再生確認/;
+const WORKING = /動作確認済|動作品|動作良好|動作OK|正常動作|完動|再生確認/;
+const POWERS_ON = /通電確認|通電OK|電源確認/;
 const SEALED = /未開封|新品未使用|新品/;
 
 /** Lower-case, full-width to half-width, without spaces, hyphens and dots, so "TCM-500" matches "ＴＣＭ５００". */
@@ -58,6 +59,7 @@ export function operationFromTitle(title: string): string {
   const t = title.normalize("NFKC");
   if (JUNK.test(t)) return "JUNK / UNTESTED (title)";
   if (WORKING.test(t)) return "Working (title)";
+  if (POWERS_ON.test(t)) return "Powers on only; rest UNTESTED (title)";
   if (SEALED.test(t)) return "Sealed / new (title)";
   return "Not stated";
 }
@@ -236,7 +238,7 @@ export function rankFound(found: Found[], opts: { newOnly: boolean }): Found[] {
       (a, b) =>
         Number(a.operation.startsWith("JUNK")) - Number(b.operation.startsWith("JUNK")) ||
         Number(b.operation.startsWith("Working")) - Number(a.operation.startsWith("Working")) ||
-        Math.min(cond(a), 4) - Math.min(cond(b), 4) || // New…Fair count the same; Worn/Poor after
+        Number(cond(a) > 4) - Number(cond(b) > 4) || // New…Fair count the same; Worn/Poor after
         Number(/Bid only/.test(a.type)) - Number(/Bid only/.test(b.type)) ||
         totalCost(a) - totalCost(b),
     );

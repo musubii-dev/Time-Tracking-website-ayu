@@ -5,6 +5,9 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin, requireUser } from "@/lib/auth";
 import { sendDiscord } from "@/lib/alerts";
 import { redirect } from "next/navigation";
+import { clearJpCache } from "@/lib/jpPicks";
+import { MAX_RUN, runJpChecks } from "@/lib/jpRun";
+import { clearOrdersCache, getOrders, orderKey } from "@/lib/sheets";
 import { ACTOR_COOKIE, DECISIONS, setAssignee, setDecision, type Decision } from "@/lib/sourcing";
 
 /** Staff act as themselves; the shared admin login uses the name picked on the page. */
@@ -63,4 +66,43 @@ export async function testDiscord() {
     ok = false;
   }
   redirect(`/board?sent=${ok ? 1 : 0}`);
+}
+
+/** Runs the JP sourcing check for the chosen Need to source items and writes the picks to the JP sheet. */
+export async function runJp(_prev: string, form: FormData): Promise<string> {
+  await requireUser();
+  let keys: string[] = [];
+  try {
+    keys = (JSON.parse(String(form.get("keys") ?? "[]")) as unknown[]).filter((k): k is string => typeof k === "string" && validKey(k));
+  } catch {
+    return "Nothing to check.";
+  }
+  if (!keys.length) return "Nothing to check.";
+  const { orders } = await getOrders();
+  const want = new Set(keys.slice(0, MAX_RUN));
+  const chosen = orders.filter((o) => want.has(orderKey(o)));
+  try {
+    const r = await runJpChecks(chosen);
+    revalidatePath("/board");
+    const count = (v: string) => r.results.filter((x) => x.verdict === v).length;
+    return [
+      `Checked ${r.results.length}: ${count("BUY")} buy, ${count("CHECK")} check, ${count("LOW PROFIT")} low profit, ${count("NO MATCH")} no match.`,
+      r.skipped ? `${r.skipped} already running.` : "",
+      r.failed.length ? `Failed: ${r.failed.join(", ")}.` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  } catch (e) {
+    console.error("[jp run]", e instanceof Error ? e.message : e);
+    return "The check failed. Try again in a minute.";
+  }
+}
+
+/** Re-reads the Sold Log and the JP sheet, for results someone else ran. */
+export async function refreshJp(): Promise<string> {
+  await requireUser();
+  clearJpCache();
+  clearOrdersCache();
+  revalidatePath("/board");
+  return `Refreshed ${new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit" })} JST.`;
 }
