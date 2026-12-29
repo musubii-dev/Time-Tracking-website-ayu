@@ -27,6 +27,7 @@ export type Order = {
   revenue: number; // JPY
   profit: number; // JPY, from the sheet
   profitTax: number; // JPY, profit with the tax refund ("w/Tax")
+  estShip: number; // JPY, "Est. Ship fee"
 };
 
 /** Stable id for one row: an order can hold several items. */
@@ -91,6 +92,7 @@ const FIELDS = {
   revenue: ["revenue"], // "Revenue (￥)" comes before "Revenue ($)"
   profit: ["profit"],
   profitTax: ["w tax"],
+  estShip: ["est ship fee"],
 } as const;
 type Field = keyof typeof FIELDS;
 
@@ -208,6 +210,7 @@ export function toOrders(rows: string[][], fields: Field[]): Order[] {
       revenue: toNumber(get("revenue")),
       profit: toNumber(get("profit")),
       profitTax: toNumber(get("profitTax")),
+      estShip: toNumber(get("estShip")),
     });
   }
   return out.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || b.orderId.localeCompare(a.orderId));
@@ -351,6 +354,7 @@ function demoOrders(): Order[] {
       revenue: Math.round(price * 1.4),
       profit: Math.round(price * 0.25),
       profitTax: Math.round(price * 0.32),
+      estShip: 1797,
     });
   }
   return orders.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));

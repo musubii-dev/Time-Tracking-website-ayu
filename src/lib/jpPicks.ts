@@ -175,6 +175,11 @@ export function rankPicks(list: JpListing[], profitTax: number): JpPick[] {
     );
 }
 
+/** Forget the cached tab so the next read sees new results. */
+export function clearJpCache() {
+  cache = null;
+}
+
 async function load() {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.data;
   const id = process.env.JP_SOURCING_SHEET_ID;
