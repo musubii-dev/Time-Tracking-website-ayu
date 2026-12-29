@@ -1622,3 +1622,59 @@ a.link {
   color: var(--ink);
   font-size: 14px;
 }
+
+/* Overview: Need to source (wide) + Notifications */
+.board.board-2 {
+  grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+}
+@media (max-width: 1100px) {
+  .board.board-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.board-2 .board-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.board-2 .board-head .hint {
+  margin: 0;
+}
+.board-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  align-items: start;
+}
+.board-list {
+  max-height: 75vh;
+}
+.board-top form {
+  flex-shrink: 0;
+}
+.board-note {
+  overflow-wrap: anywhere;
+}
+.board-assign {
+  max-width: 160px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 3px 6px;
+  background: white;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-2);
+}
+.board-buttons {
+  margin-top: 8px;
+}
+.board-buttons .src-btn {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+.board-card .src-note-form {
+  margin-top: 6px;
+}

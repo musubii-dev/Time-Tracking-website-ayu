@@ -32,12 +32,8 @@ const sections = [
     label: "Purchasing",
     links: [
       { href: "/board", label: "Overview", icon: "board" as const },
-      { href: "/", label: "Dashboard", icon: "dashboard" as const },
-      { href: "/to-source", label: "Need to source", icon: "source" as const },
       { href: "/purchases", label: "Purchases", icon: "purchases" as const },
-      { href: "/spend", label: "Spend by site", icon: "spend" as const },
       { href: "/profit", label: "Profit", icon: "profit" as const },
-      { href: "/people", label: "By person", icon: "people" as const },
     ],
   },
   {
@@ -57,7 +53,7 @@ export default function Sidebar({ user }: { user: { name: string; admin: boolean
   const shown = user.admin ? sections : sections.filter((s) => s.label !== "Time tracking");
   return (
     <aside className="sidebar">
-      <Link href="/" className="brand">
+      <Link href="/board" className="brand">
         <span className="brand-mark">◆</span>
         Purchase Hub
       </Link>
