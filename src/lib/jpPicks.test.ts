@@ -10,6 +10,7 @@ test("newest JP Availability tab wins, and (2) beats the plain run that day", ()
     "JP Availability 2026-11-24 (2)",
   );
   assert.equal(newestTab(["Item Input"]), null);
+  assert.equal(newestTab(["JP Availability 2026-11-24 (2)", "JP Impv Sourcing 2026-12-30"]), "JP Impv Sourcing 2026-12-30");
 });
 
 test("multi-line cells become one listing per line, grouped by eBay item id", () => {

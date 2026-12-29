@@ -22,10 +22,12 @@ const CACHE_MS = 5 * 60_000;
 let cache: { at: number; data: { byItem: Map<string, JpListing[]>; status: Map<string, string>; checked: string; tabUrl: string } } | null =
   null;
 
-/** Newest tab named "JP Availability YYYY-MM-DD" (a "(n)" suffix is a later run the same day). */
+const TAB = /^(?:JP Availability|JP Impv Sourcing) (\d{4}-\d{2}-\d{2})(?: \((\d+)\))?$/;
+
+/** Newest result tab of /jp-sourcing-check ("JP Availability …") or /jp-impv-sourcing ("JP Impv Sourcing …"); "(n)" = later run that day. */
 export function newestTab(titles: string[]): string | null {
   const key = (t: string) => {
-    const m = t.match(/^JP Availability (\d{4}-\d{2}-\d{2})(?: \((\d+)\))?$/);
+    const m = t.match(TAB);
     return m ? `${m[1]}#${(m[2] ?? "1").padStart(3, "0")}` : null;
   };
   return titles.filter((t) => key(t)).sort((a, b) => key(b)!.localeCompare(key(a)!))[0] ?? null;
@@ -120,7 +122,7 @@ async function load() {
   });
   const data = {
     ...parseRows(res.data.values ?? [[]]),
-    checked: tab.replace("JP Availability ", ""),
+    checked: tab.replace(/^JP (Availability|Impv Sourcing) /, ""),
     tabUrl: `https://docs.google.com/spreadsheets/d/${id}/edit#gid=${tabs.find((t) => t.title === tab)!.sheetId}`,
   };
   cache = { at: Date.now(), data };
