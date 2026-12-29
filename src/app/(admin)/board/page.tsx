@@ -4,6 +4,9 @@ import { bidEndOf, cancelSince, discordConfigured } from "@/lib/alerts";
 import { dateKey, formatDate, formatMoney, TIMEZONE } from "@/lib/config";
 import { daysLeft, toBuyItems } from "@/lib/needToSource";
 import { getOrders, orderKey, UNASSIGNED, type Order } from "@/lib/sheets";
+import PersonFilter from "@/components/PersonFilter";
+import { isAdmin } from "@/lib/auth";
+import { myPeopleFilter } from "@/lib/prefs";
 import { testDiscord } from "./actions";
 
 const SHIP_STATUSES: Record<string, string> = { "Label only": "Make label", Purchased: "On the way", Stocked: "In stock", Labeled: "Labeled" };
@@ -38,7 +41,7 @@ function dueBadge(left: number | null, by: string | null, verb: string): { label
   return { label: `By ${formatDate(by)}`, tone: "lav" };
 }
 
-export default async function BoardPage({ searchParams }: { searchParams: Promise<{ who?: string; sent?: string }> }) {
+export default async function BoardPage({ searchParams }: { searchParams: Promise<{ sent?: string }> }) {
   const sp = await searchParams;
   const today = dateKey();
   const now = new Date();
@@ -93,8 +96,8 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   const people = [...new Set(all.map((c) => c.who))].sort(
     (a, b) => Number(a === UNASSIGNED) - Number(b === UNASSIGNED) || a.localeCompare(b),
   );
-  const who = sp.who && people.includes(sp.who) ? sp.who : "";
-  const mine = (list: Card[]) => (who ? list.filter((c) => c.who === who) : list);
+  const chosen = new Set((await myPeopleFilter()).filter((p) => people.includes(p)));
+  const mine = (list: Card[]) => (chosen.size ? list.filter((c) => chosen.has(c.who)) : list);
   const byDate = (pick: (c: Card) => string | null) => (a: Card, b: Card) =>
     (pick(a) ?? "9999").localeCompare(pick(b) ?? "9999");
 
@@ -105,7 +108,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       hint: "Cancel on eBay within 24h",
       tone: "bad",
       cards: mine(cancel).sort(byDate((c) => c.o.soldDate)),
-      more: `/to-source?view=cancel${who ? `&who=${encodeURIComponent(who)}` : ""}`,
+      more: "/to-source?view=cancel",
     },
     {
       id: "waiting",
@@ -113,7 +116,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       hint: "Asked the buyer, no reply yet",
       tone: "warn",
       cards: mine(waiting).sort(byDate((c) => c.o.sourceBy)),
-      more: `/to-source?view=waiting${who ? `&who=${encodeURIComponent(who)}` : ""}`,
+      more: "/to-source?view=waiting",
     },
     {
       id: "source",
@@ -121,7 +124,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       hint: "Sold, not bought yet",
       tone: "lav",
       cards: mine(toSource).sort(byDate((c) => c.o.sourceBy)),
-      more: `/to-source?view=all${who ? `&who=${encodeURIComponent(who)}` : ""}`,
+      more: "/to-source?view=all",
     },
     {
       id: "ship",
@@ -129,13 +132,10 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       hint: "Bought, not shipped yet",
       tone: "info",
       cards: mine(toShip).sort(byDate((c) => c.o.shipBy)),
-      more: `/purchases?${new URLSearchParams(who ? { owner: who } : {})}`,
+      more: "/purchases",
     },
   ];
 
-  const href = (w: string) => (w ? `/board?who=${encodeURIComponent(w)}` : "/board");
-  const count = (w: string) =>
-    all.filter((c) => !w || c.who === w).length;
 
   return (
     <>
@@ -148,14 +148,10 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
 
       <SheetNotice source={source} error={error} />
 
-      <nav className="who-tabs" aria-label="In charge of">
-        {["", ...people].map((p) => (
-          <Link key={p || "all"} href={href(p)} aria-current={who === p ? "page" : undefined}>
-            {p || "Everyone"}
-            <span className="tab-count">{count(p)}</span>
-          </Link>
-        ))}
-      </nav>
+      <PersonFilter
+        options={people.map((p) => ({ value: p, count: all.filter((c) => c.who === p).length }))}
+        selected={[...chosen]}
+      />
 
       <section className="board">
         {columns.map((col) => (
@@ -222,7 +218,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
           {sp.sent === "1" && <span className="badge good" style={{ marginLeft: 8 }}>Test sent</span>}
           {sp.sent === "0" && <span className="badge bad" style={{ marginLeft: 8 }}>Test failed – check the bot token and channel id</span>}
         </span>
-        {discordConfigured() && (
+        {discordConfigured() && (await isAdmin()) && (
           <form action={testDiscord}>
             <button className="btn ghost sm">Send test message</button>
           </form>

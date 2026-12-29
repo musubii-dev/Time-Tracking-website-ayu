@@ -1,11 +1,11 @@
 import Sidebar from "@/components/Sidebar";
-import { requireAdmin } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  await requireAdmin();
+  const user = await requireUser();
   return (
     <div className="shell">
-      <Sidebar />
+      <Sidebar user={{ name: user.name, admin: user.admin }} />
       <main className="main">{children}</main>
     </div>
   );

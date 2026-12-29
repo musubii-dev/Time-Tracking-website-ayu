@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const ADMIN_COOKIE = "pd_admin";
 export const KIOSK_COOKIE = "pd_kiosk";
+export const STAFF_COOKIE = "pd_staff";
 export const ADMIN_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 export const KIOSK_MAX_AGE = 60 * 60 * 24 * 400; // browsers cap at 400 days
 
@@ -16,27 +17,38 @@ function sign(payload: string): string {
   return createHmac("sha256", secret()).update(payload).digest("base64url");
 }
 
-/** Creates "<role>.<expiry>.<signature>". */
-export function createToken(role: "admin" | "kiosk", maxAgeSeconds: number): string {
+/** Creates "<role>.<expiry>.<signature>"; a staff member's role is "staff-<employee id>". */
+export function createToken(role: "admin" | "kiosk" | `staff-${number}`, maxAgeSeconds: number): string {
   const payload = `${role}.${Math.floor(Date.now() / 1000) + maxAgeSeconds}`;
   return `${payload}.${sign(payload)}`;
 }
 
 export function verifyToken(token: string | undefined, role: "admin" | "kiosk"): boolean {
-  if (!token) return false;
+  return tokenRole(token) === role;
+}
+
+/** The employee id in a valid staff token, else null. */
+export function staffId(token: string | undefined): number | null {
+  const m = tokenRole(token)?.match(/^staff-(\d+)$/);
+  return m ? Number(m[1]) : null;
+}
+
+/** The role of a valid, unexpired token, else null. */
+function tokenRole(token: string | undefined): string | null {
+  if (!token) return null;
   const parts = token.split(".");
-  if (parts.length !== 3 || parts[0] !== role) return false;
+  if (parts.length !== 3) return null;
   const payload = `${parts[0]}.${parts[1]}`;
   let expected: string;
   try {
     expected = sign(payload);
   } catch {
-    return false;
+    return null;
   }
   const a = Buffer.from(parts[2]);
   const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
-  return Number(parts[1]) > Date.now() / 1000;
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  return Number(parts[1]) > Date.now() / 1000 ? parts[0] : null;
 }
 
 export function passwordMatches(input: string): boolean {

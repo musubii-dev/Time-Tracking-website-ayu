@@ -2,10 +2,13 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { ACTOR_COOKIE, DECISIONS, setAssignee, setDecision, type Decision } from "@/lib/sourcing";
 
+/** Staff act as themselves; the shared admin login uses the name picked on the page. */
 async function actor(): Promise<string> {
+  const user = await requireUser();
+  if (!user.admin) return user.name;
   const store = await cookies();
   return store.get(ACTOR_COOKIE)?.value || "Admin";
 }
@@ -15,7 +18,7 @@ function validKey(key: string) {
 }
 
 export async function decide(form: FormData) {
-  await requireAdmin();
+  await requireUser();
   const key = String(form.get("key") ?? "");
   const raw = String(form.get("decision") ?? "");
   const decision = (DECISIONS as string[]).includes(raw) ? (raw as Decision) : null;
@@ -26,7 +29,7 @@ export async function decide(form: FormData) {
 }
 
 export async function assign(form: FormData) {
-  await requireAdmin();
+  await requireUser();
   const key = String(form.get("key") ?? "");
   const value = String(form.get("assignee") ?? "");
   if (!validKey(key)) return;
@@ -37,7 +40,7 @@ export async function assign(form: FormData) {
 }
 
 export async function setActor(form: FormData) {
-  await requireAdmin();
+  await requireUser();
   const name = String(form.get("actor") ?? "").trim().slice(0, 80);
   const store = await cookies();
   if (name) {

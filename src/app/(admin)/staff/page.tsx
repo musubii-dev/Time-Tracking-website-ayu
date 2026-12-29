@@ -1,8 +1,10 @@
+import { requireAdmin } from "@/lib/auth";
 import ActionForm from "@/components/ActionForm";
 import { listEmployees } from "@/lib/time";
 import { addStaff, enrollKiosk, resetPin, toggleStaff } from "../actions";
 
 export default async function StaffPage() {
+  await requireAdmin();
   const employees = await listEmployees(true);
 
   return (

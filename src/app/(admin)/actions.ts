@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdmin, requireUser } from "@/lib/auth";
 import { isDateKey, parseLocal } from "@/lib/config";
 import { KIOSK_COOKIE, KIOSK_MAX_AGE, createToken } from "@/lib/session";
 import { clearOrdersCache } from "@/lib/sheets";
@@ -140,7 +140,7 @@ export async function removeEntry(form: FormData) {
 }
 
 export async function refreshOrders() {
-  await requireAdmin();
+  await requireUser();
   clearOrdersCache();
   revalidatePath("/", "layout");
 }

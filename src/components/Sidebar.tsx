@@ -51,8 +51,10 @@ const sections = [
   },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({ user }: { user: { name: string; admin: boolean } }) {
   const pathname = usePathname();
+  // Time tracking pages need the admin password.
+  const shown = user.admin ? sections : sections.filter((s) => s.label !== "Time tracking");
   return (
     <aside className="sidebar">
       <Link href="/" className="brand">
@@ -60,7 +62,7 @@ export default function Sidebar() {
         Purchase Hub
       </Link>
       <nav className="nav" aria-label="Main">
-        {sections.map((s) => (
+        {shown.map((s) => (
           <div key={s.label} style={{ display: "contents" }}>
             <div className="nav-label">{s.label}</div>
             {s.links.map((l) => (
@@ -73,6 +75,10 @@ export default function Sidebar() {
         ))}
       </nav>
       <form action={logout} className="sidebar-foot">
+        <div className="sidebar-user">
+          Signed in as
+          <strong>{user.name}</strong>
+        </div>
         <button className="btn ghost" style={{ width: "100%" }}>
           <Icon name="logout" /> Sign out
         </button>

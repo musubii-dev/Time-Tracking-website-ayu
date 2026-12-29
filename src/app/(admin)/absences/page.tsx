@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import ActionForm from "@/components/ActionForm";
 import { addDays, dateKey, dayOrNight, formatDate, formatTime, isDateKey, toLocalInput } from "@/lib/config";
 import { ABSENCE_KINDS, listAbsences, listAvailability, listEmployees } from "@/lib/time";
@@ -8,6 +9,7 @@ type Search = { from?: string; to?: string };
 const tone: Record<string, string> = { Sick: "bad", Vacation: "info", Personal: "warn", Other: "" };
 
 export default async function AbsencesPage({ searchParams }: { searchParams: Promise<Search> }) {
+  await requireAdmin();
   const sp = await searchParams;
   const today = dateKey();
   const from = isDateKey(sp.from) ? sp.from : addDays(today, -30);
