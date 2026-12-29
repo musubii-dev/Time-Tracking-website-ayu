@@ -123,7 +123,7 @@ export default function SourceCard({ card, people }: { card: CardData; people: s
       {card.picks ? (
         <div className="pick" title={`From the JP sourcing check of ${card.picks.checked}. ${card.picks.status}`}>
           {card.picks.verdict && (
-            <span className={`badge ${/no match/i.test(card.picks.verdict) ? "bad" : /check/i.test(card.picks.verdict) ? "warn" : "good"}`}>
+            <span className={`badge ${/no match|low/i.test(card.picks.verdict) ? "bad" : /check|runner/i.test(card.picks.verdict) ? "warn" : "good"}`}>
               {card.picks.verdict}
             </span>
           )}
