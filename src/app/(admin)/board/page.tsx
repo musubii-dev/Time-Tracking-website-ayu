@@ -6,6 +6,7 @@ import { bidEndOf, cancelSince, discordConfigured } from "@/lib/alerts";
 import { isAdmin, requireUser } from "@/lib/auth";
 import { dateKey, formatDate, formatMoney, TIMEZONE } from "@/lib/config";
 import { daysLeft, toBuyItems, type ToBuyItem } from "@/lib/needToSource";
+import { itemPhotos } from "@/lib/photos";
 import { myPeopleFilter } from "@/lib/prefs";
 import { getOrders, orderKey, UNASSIGNED } from "@/lib/sheets";
 import { ACTOR_COOKIE, DECISION_LABEL } from "@/lib/sourcing";
@@ -21,6 +22,14 @@ const VIEWS = [
   { value: "bid", label: "Bidding" },
 ] as const;
 type View = (typeof VIEWS)[number]["value"];
+const KINDS = [
+  { value: "all", label: "All" },
+  { value: "cancel", label: "Cancel" },
+  { value: "waiting", label: "Waiting for buyer" },
+  { value: "bid", label: "Bid ending" },
+  { value: "overdue", label: "Overdue" },
+] as const;
+type Kind = Exclude<(typeof KINDS)[number]["value"], "all">;
 
 const when = new Intl.DateTimeFormat("en-US", {
   timeZone: TIMEZONE,
@@ -39,9 +48,10 @@ function dueBadge(left: number | null, by: string | null): { label: string; tone
   return { label: `By ${formatDate(by)}`, tone: "lav" };
 }
 
-export default async function BoardPage({ searchParams }: { searchParams: Promise<{ view?: string; sent?: string }> }) {
+export default async function BoardPage({ searchParams }: { searchParams: Promise<{ view?: string; notif?: string; sent?: string }> }) {
   const sp = await searchParams;
   const view: View = VIEWS.some((v) => v.value === sp.view) ? (sp.view as View) : "all";
+  const notif = KINDS.some((k) => k.value === sp.notif) ? (sp.notif as Kind | "all") : "all";
   const today = dateKey();
   const now = new Date();
   const user = await requireUser();
@@ -57,7 +67,15 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   const chosen = new Set((await myPeopleFilter()).filter((p) => p === UNASSIGNED || people.includes(p)));
   const mine = chosen.size ? items.filter((i) => chosen.has(whoOf(i))) : items;
 
+  const photos = await itemPhotos(
+    mine.map((i) => ({
+      key: orderKey(i.o),
+      ebayItemId: i.o.ebayItemId,
+      text: [i.o.url, i.o.sheetNote, i.st?.note].filter(Boolean).join(" "),
+    })),
+  );
   const card = (i: ToBuyItem, badge?: CardData["badge"], extra?: string): CardData => ({
+    photo: photos.get(orderKey(i.o)) ?? null,
     key: orderKey(i.o),
     orderId: i.o.orderId,
     item: i.o.item,
@@ -98,7 +116,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     });
 
   // Right: one alert per item, the most urgent kind, newest first.
-  const feed: { at: number; card: CardData }[] = [];
+  const feed: { at: number; kind: Kind; card: CardData }[] = [];
   for (const i of mine) {
     const left = daysLeft(i, today);
     const end = i.decision === "bid" ? bidEndOf(i, now) : null;
@@ -109,23 +127,32 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         hoursLeft <= 0
           ? { label: "Cancel – over 24h!", tone: "bad" }
           : { label: `Cancel – ${Math.ceil(hoursLeft)}h left`, tone: hoursLeft <= 6 ? "bad" : "warn" };
-      feed.push({ at: start.getTime(), card: card(i, badge, `Since ${when.format(start)}`) });
+      feed.push({ at: start.getTime(), kind: "cancel", card: card(i, badge, `Since ${when.format(start)}`) });
     } else if (i.decision === "waiting") {
       const at = i.st?.updatedAt ?? (i.o.soldDate ? new Date(i.o.soldDate) : now);
-      feed.push({ at: at.getTime(), card: card(i, { label: "Waiting for buyer", tone: "warn" }, `Since ${when.format(at)}`) });
+      feed.push({ at: at.getTime(), kind: "waiting", card: card(i, { label: "Waiting for buyer", tone: "warn" }, `Since ${when.format(at)}`) });
     } else if (end && end.getTime() - now.getTime() < 24 * 3_600_000) {
       const ended = end <= now;
       feed.push({
         at: end.getTime(),
+        kind: "bid",
         card: card(i, { label: ended ? "Bid ended" : `Bid ends ${when.format(end)}`, tone: ended ? "bad" : "info" }),
       });
     } else if (left !== null && left <= 0 && i.o.sourceBy) {
-      feed.push({ at: Date.parse(i.o.sourceBy), card: card(i, dueBadge(left, i.o.sourceBy)) });
+      feed.push({ at: Date.parse(i.o.sourceBy), kind: "overdue", card: card(i, dueBadge(left, i.o.sourceBy)) });
     }
   }
   feed.sort((a, b) => b.at - a.at);
 
-  const href = (v: View) => (v === "all" ? "/board" : `/board?view=${v}`);
+  const shownFeed = notif === "all" ? feed : feed.filter((f) => f.kind === notif);
+  const href = (p: { view?: View; notif?: Kind | "all" }) => {
+    const q = new URLSearchParams();
+    const v = p.view ?? view;
+    const n = p.notif ?? notif;
+    if (v !== "all") q.set("view", v);
+    if (n !== "all") q.set("notif", n);
+    return q.size ? `/board?${q}` : "/board";
+  };
 
   return (
     <>
@@ -156,7 +183,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
             </h2>
             <nav className="view-tabs" aria-label="Decision">
               {VIEWS.map((v) => (
-                <Link key={v.value} href={href(v.value)} aria-current={view === v.value ? "page" : undefined}>
+                <Link key={v.value} href={href({ view: v.value })} aria-current={view === v.value ? "page" : undefined}>
                   {v.label} <span className="tab-count">{open.filter((i) => inView(i, v.value)).length}</span>
                 </Link>
               ))}
@@ -178,13 +205,24 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
             <h2>
               Notifications <span className="tab-count">{feed.length}</span>
             </h2>
-            <span className="hint">Cancels, waiting for buyer, bids ending, overdue · newest first</span>
+            <span className="hint">Newest first</span>
           </div>
-          {feed.length === 0 ? (
+          <nav className="pill-tabs" aria-label="Notification type">
+            {KINDS.map((k) => (
+              <Link
+                key={k.value}
+                href={href({ notif: k.value })}
+                aria-current={notif === k.value ? "page" : undefined}
+              >
+                {k.label} <span>{k.value === "all" ? feed.length : feed.filter((f) => f.kind === k.value).length}</span>
+              </Link>
+            ))}
+          </nav>
+          {shownFeed.length === 0 ? (
             <p className="empty">All clear. 🎉</p>
           ) : (
             <ul className="board-list">
-              {feed.map((f) => (
+              {shownFeed.map((f) => (
                 <SourceCard key={f.card.key} card={f.card} people={people} />
               ))}
             </ul>

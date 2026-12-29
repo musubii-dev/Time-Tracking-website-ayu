@@ -5,6 +5,7 @@ import { assign, decide } from "./actions";
 
 export type CardData = {
   key: string;
+  photo: string | null;
   orderId: string;
   item: string;
   jpKeyword: string;
@@ -56,6 +57,12 @@ export default function SourceCard({ card, people }: { card: CardData; people: s
           </select>
         </form>
       </div>
+      <div className="board-body">
+      {card.photo && (
+        // eslint-disable-next-line @next/next/no-img-element -- remote photos from eBay / Mercari / Yahoo, any size
+        <img className="board-photo" src={card.photo} alt="" loading="lazy" referrerPolicy="no-referrer" />
+      )}
+      <div className="board-text">
       <div className="board-item">
         {card.url ? (
           <a href={card.url} target="_blank" rel="noreferrer">
@@ -66,6 +73,8 @@ export default function SourceCard({ card, people }: { card: CardData; people: s
         )}
       </div>
       {card.jpKeyword && card.jpKeyword !== card.item && <div className="jp-kw">{card.jpKeyword}</div>}
+      </div>
+      </div>
       <div className="board-links">
         {card.orderUrl ? (
           <a href={card.orderUrl} target="_blank" rel="noreferrer">

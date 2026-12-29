@@ -1678,3 +1678,52 @@ a.link {
 .board-card .src-note-form {
   margin-top: 6px;
 }
+.board-body {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.board-text {
+  min-width: 0;
+  flex: 1;
+}
+.board-photo {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--blue-50);
+  border: 1px solid var(--line);
+}
+/* Pill tabs (like a filter chip row) */
+.pill-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.pill-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: white;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.pill-tabs a span {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.pill-tabs a[aria-current="page"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: white;
+}
+.pill-tabs a[aria-current="page"] span {
+  color: rgba(255, 255, 255, 0.7);
+}
