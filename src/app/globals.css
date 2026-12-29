@@ -1770,3 +1770,40 @@ a.link {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+/* Notifications: hidden behind a button next to In charge */
+.board.board-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.notif-menu {
+  margin-left: 8px;
+}
+.notif-pop {
+  width: min(440px, 90vw);
+  max-height: 75vh;
+  overflow-y: auto;
+  padding: 14px;
+  gap: 10px;
+}
+.notif-pop .board-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.notif-pop .board-head h2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  font-size: 16px;
+}
+.notif-pop .pfilter {
+  margin-bottom: 0;
+}
+.notif-pop .board-list {
+  max-height: none;
+  overflow: visible;
+}
+.notif-urgent {
+  background: var(--bad);
+  color: white;
+}
