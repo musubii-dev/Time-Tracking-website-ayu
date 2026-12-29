@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import MenuFilter from "@/components/MenuFilter";
+import NotificationsMenu from "@/components/NotificationsMenu";
 import PersonFilter from "@/components/PersonFilter";
 import SheetNotice from "@/components/SheetNotice";
 import { bidEndOf, cancelSince, discordConfigured } from "@/lib/alerts";
@@ -178,8 +179,38 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         }))}
         selected={[...chosen]}
       />
+      <NotificationsMenu
+        count={feed.length}
+        urgent={feed.filter((f) => f.kind === "cancel" || f.kind === "overdue").length}
+        startOpen={notif !== "all"}
+      >
+        <div className="board-head">
+          <h2>
+            Notifications <span className="tab-count">{feed.length}</span>
+          </h2>
+          <span className="hint">Newest first</span>
+        </div>
+        <MenuFilter
+          name="Type"
+          options={KINDS.map((k) => ({
+            label: k.label,
+            href: href({ notif: k.value }),
+            count: k.value === "all" ? feed.length : feed.filter((f) => f.kind === k.value).length,
+            current: notif === k.value,
+          }))}
+        />
+        {shownFeed.length === 0 ? (
+          <p className="empty">All clear. 🎉</p>
+        ) : (
+          <ul className="board-list">
+            {shownFeed.map((f) => (
+              <SourceCard key={f.card.key} card={f.card} people={people} />
+            ))}
+          </ul>
+        )}
+      </NotificationsMenu>
 
-      <section className="board board-2">
+      <section className="board board-1">
         <div className="card board-col board-lav">
           <div className="board-head">
             <h2>
@@ -204,32 +235,6 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
           )}
         </div>
 
-        <div className="card board-col board-warn">
-          <div className="board-head">
-            <h2>
-              Notifications <span className="tab-count">{feed.length}</span>
-            </h2>
-            <span className="hint">Newest first</span>
-          </div>
-          <MenuFilter
-            name="Type"
-            options={KINDS.map((k) => ({
-              label: k.label,
-              href: href({ notif: k.value }),
-              count: k.value === "all" ? feed.length : feed.filter((f) => f.kind === k.value).length,
-              current: notif === k.value,
-            }))}
-          />
-          {shownFeed.length === 0 ? (
-            <p className="empty">All clear. 🎉</p>
-          ) : (
-            <ul className="board-list">
-              {shownFeed.map((f) => (
-                <SourceCard key={f.card.key} card={f.card} people={people} />
-              ))}
-            </ul>
-          )}
-        </div>
       </section>
 
       <div className="card board-discord">
