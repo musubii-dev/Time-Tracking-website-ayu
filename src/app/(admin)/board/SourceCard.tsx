@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import type { JpPicks } from "@/lib/jpPicks";
 import { assign, decide } from "./actions";
 
 export type CardData = {
   key: string;
   photo: string | null;
+  picks: JpPicks | null;
   orderId: string;
   item: string;
   jpKeyword: string;
@@ -21,6 +23,25 @@ export type CardData = {
   note: string;
   updatedLabel: string;
 };
+
+const yen = (n: number) => `${n < 0 ? "-" : ""}¥${Math.abs(n).toLocaleString("en-US")}`;
+
+function Pick({ p, label }: { p: JpPicks["best"]; label?: string }) {
+  const problem = /UNTESTED|JUNK|DOES NOT|FAULTY|MISSING|NOT PLAY|ISSUE/i.test(p.operation);
+  return (
+    <div className="pick-line">
+      {label && <strong>{label}</strong>}
+      <a href={p.url} target="_blank" rel="noreferrer">
+        {p.platform.replace("! Auctions", "")} · {yen(p.price)} ↗
+      </a>
+      <span className="muted">
+        {p.condition} · {p.type}
+      </span>
+      {p.operation && <span className={problem ? "pick-bad" : "muted"}>{p.operation}</span>}
+      <span className={p.profitAfter < 0 ? "pick-bad" : "pick-good"}>Profit after tax {yen(p.profitAfter)}</span>
+    </div>
+  );
+}
 
 const BUTTONS = [
   { value: "buy", label: "Buy", tone: "good" },
@@ -94,6 +115,24 @@ export default function SourceCard({ card, people }: { card: CardData; people: s
         </span>
         {card.costLabel && <span className="muted">{card.costLabel}</span>}
       </div>
+      {card.picks && (
+        <div className="pick" title={`From /jp-sourcing-check, JP Availability ${card.picks.checked}. ${card.picks.status}`}>
+          <Pick p={card.picks.best} label="Best pick" />
+          {card.picks.others.length > 0 && (
+            <details>
+              <summary>
+                {card.picks.others.length} more option{card.picks.others.length > 1 ? "s" : ""} · checked {card.picks.checked}
+              </summary>
+              {card.picks.others.map((p) => (
+                <Pick key={p.url} p={p} />
+              ))}
+              <a className="muted" href={card.picks.tabUrl} target="_blank" rel="noreferrer">
+                Open the check in the sheet ↗
+              </a>
+            </details>
+          )}
+        </div>
+      )}
       {card.sheetNote && <div className="board-note">Sheet: {card.sheetNote}</div>}
       {card.note && !noteOpen && <div className="board-note">📝 {card.note}</div>}
       {card.updatedLabel && <div className="board-note muted">{card.updatedLabel}</div>}

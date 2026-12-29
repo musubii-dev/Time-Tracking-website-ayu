@@ -1727,3 +1727,37 @@ a.link {
 .pill-tabs a[aria-current="page"] span {
   color: rgba(255, 255, 255, 0.7);
 }
+/* Best JP pick from /jp-sourcing-check */
+.pick {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--blue-50);
+  font-size: 12px;
+}
+.pick-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding: 3px 0;
+}
+.pick-line a {
+  color: var(--blue-700);
+  font-weight: 700;
+}
+.pick-good {
+  color: var(--good);
+  font-weight: 700;
+}
+.pick-bad {
+  color: var(--bad);
+  font-weight: 700;
+}
+.pick details summary {
+  cursor: pointer;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+.pick details .pick-line {
+  border-top: 1px dashed var(--line);
+}
