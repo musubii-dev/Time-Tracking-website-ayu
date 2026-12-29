@@ -28,6 +28,8 @@ const TIMEOUT_MS = 12_000;
 /** Accessories, paper items, lots and other things that share the keyword but aren't the product. */
 const NOT_THE_ITEM =
   /カタログ|説明書|取扱説明|マニュアル|雑誌|空箱|箱のみ|外箱のみ|ケースのみ|カバー|ストラップ|まとめ|まとめ売り|\d+点セット|部品取り|パーツのみ|互換|対応|用ケース|用ストラップ|ジャンクパーツ/;
+/** Various-artists compilations list many artists in the title, so they match an artist's keyword without being the album. */
+const COMPILATION = /\bV\.?\s?A\.?(?![a-z])|オムニバス|コンピレーション|various\s*artists/i;
 const JUNK = /ジャンク|動作未確認|未確認|通電のみ|故障|不良|現状品|現状渡し|難あり|訳あり|部品取り|欠品/;
 const WORKING = /動作確認済|動作品|動作良好|動作OK|正常動作|完動|再生確認/;
 const POWERS_ON = /通電確認|通電OK|電源確認/;
@@ -48,9 +50,16 @@ export function titleMatcher(keyword: string): (title: string) => boolean {
     .split(/\s+/)
     .map(squash)
     .filter((w) => w.length >= 2);
+  const wantsCompilation = COMPILATION.test(keyword.normalize("NFKC"));
   return (title) => {
     const t = squash(title);
-    return words.length > 0 && words.every((w) => t.includes(w)) && !NOT_THE_ITEM.test(title.normalize("NFKC"));
+    const raw = title.normalize("NFKC");
+    return (
+      words.length > 0 &&
+      words.every((w) => t.includes(w)) &&
+      !NOT_THE_ITEM.test(raw) &&
+      (wantsCompilation || !COMPILATION.test(raw))
+    );
   };
 }
 

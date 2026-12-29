@@ -9,6 +9,10 @@ test("titles match the keyword across width, case and hyphens; accessories are l
   assert.ok(m("SONY カセットレコーダー tcm500 本体"));
   assert.ok(!m("TCM-500 取扱説明書"));
   assert.ok(!m("TCM-400 カセット"));
+  const ss = titleMatcher("ストロベリー・スウィッチブレイド CD");
+  assert.ok(!ss("V.A. / HITS '80s [CD] 1998年 a-ha/ストロベリー・スウィッチブレイド/他"), "compilation left out");
+  assert.ok(ss("ストロベリー・スウィッチブレイド ふたりのイエスタデイ 帯付 CD"));
+  assert.ok(titleMatcher("V.A. HITS 80s CD")("V.A. / HITS '80s [CD]"), "unless asked for");
 });
 
 test("working status from the title", () => {
