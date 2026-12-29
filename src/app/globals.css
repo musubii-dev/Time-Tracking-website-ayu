@@ -1643,10 +1643,21 @@ a.link {
 .board-2 .board-head .hint {
   margin: 0;
 }
-.board-grid {
+/* Need to source: one row of cards, scroll sideways */
+.board-list.board-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: 300px;
   align-items: start;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-height: none;
+  padding-bottom: 8px;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+}
+.board-list.board-grid > li {
+  scroll-snap-align: start;
 }
 .board-list {
   max-height: 75vh;
