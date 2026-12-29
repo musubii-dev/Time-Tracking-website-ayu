@@ -104,9 +104,9 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
         <input className="input" type="date" name="from" defaultValue={from} aria-label="Purchased from" />
         <input className="input" type="date" name="to" defaultValue={to} aria-label="Purchased to" />
         <button className="btn ghost">Apply</button>
-        <a className="btn ghost" href="/purchases">
+        <Link className="btn ghost" href="/purchases">
           Reset
-        </a>
+        </Link>
       </form>
 
       <nav className="status-chips" aria-label="Status">
@@ -155,12 +155,16 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
               {shown.map((o, i) => (
                 <tr key={`${o.orderId}-${i}`}>
                   <td style={{ fontWeight: 700, whiteSpace: "nowrap" }}>
-                    {o.orderUrl ? (
-                      <a href={o.orderUrl} target="_blank" rel="noreferrer" className="link">
-                        {o.orderId} ↗
-                      </a>
-                    ) : (
-                      o.orderId
+                    <Link href={`/purchases/${encodeURIComponent(o.orderId)}`} className="link">
+                      {o.orderId}
+                    </Link>
+                    {o.orderUrl && (
+                      <>
+                        {" "}
+                        <a href={o.orderUrl} target="_blank" rel="noreferrer" title="Open on eBay" className="link">
+                          ↗
+                        </a>
+                      </>
                     )}
                   </td>
                   <td className="muted" style={{ whiteSpace: "nowrap" }}>

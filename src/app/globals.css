@@ -1322,3 +1322,144 @@ a.link {
   gap: 12px;
   font-size: 14px;
 }
+
+/* Order receipt (Figma "Purchase Receipt") */
+.receipt {
+  max-width: 1240px;
+  padding: 40px 48px;
+}
+.receipt h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.receipt h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.receipt-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+.receipt-head p {
+  margin: 4px 0 0;
+  font-size: 18px;
+  color: var(--ink-3);
+}
+.receipt-info {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 32px;
+  margin: 56px 0 72px;
+}
+.receipt-info h2 {
+  margin-bottom: 16px;
+}
+.receipt-info p {
+  margin: 0 0 4px;
+  font-size: 15px;
+  color: var(--ink-3);
+}
+.receipt-info p:nth-of-type(2) {
+  margin-top: 12px;
+}
+.receipt-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: 15px;
+}
+.receipt-body {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 32px;
+  margin-top: 24px;
+}
+.receipt-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1 1 520px;
+  max-width: 640px;
+}
+.receipt-items li {
+  padding: 4px 0 28px;
+}
+.receipt-items li + li {
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+.receipt-items h3 {
+  margin: 0 0 16px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.receipt-items dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 32px;
+  margin: 0;
+  font-size: 15px;
+}
+.receipt-items dl > div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+.receipt-items dl > .wide {
+  grid-column: 1 / -1;
+}
+.receipt-items dt {
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.receipt-items dd {
+  margin: 0;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.receipt-sum {
+  flex: 0 0 304px;
+  align-self: flex-start;
+  border: 1px solid var(--line);
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.receipt-sum > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.receipt-sum span {
+  color: var(--ink-3);
+  font-size: 15px;
+}
+.receipt-sum strong {
+  color: var(--ink-2);
+  font-size: 19px;
+  font-weight: 500;
+}
+.receipt-sum .total strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+.receipt-sum hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
