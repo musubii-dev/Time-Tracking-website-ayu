@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import Link from "next/link";
 import {
   addDays,
@@ -15,6 +16,7 @@ import EntryRow from "./EntryRow";
 type Search = { from?: string; to?: string; employee?: string };
 
 export default async function TimesheetsPage({ searchParams }: { searchParams: Promise<Search> }) {
+  await requireAdmin();
   const sp = await searchParams;
   const today = dateKey();
   const from = isDateKey(sp.from) ? sp.from : startOfWeek(today);

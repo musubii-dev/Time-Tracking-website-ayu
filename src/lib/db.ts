@@ -49,6 +49,11 @@ CREATE TABLE IF NOT EXISTS availability (
   CHECK (ends_at > starts_at)
 );
 CREATE INDEX IF NOT EXISTS availability_range ON availability (starts_at, ends_at);
+CREATE TABLE IF NOT EXISTS user_prefs (
+  user_key TEXT PRIMARY KEY,
+  people TEXT[] NOT NULL DEFAULT '{}',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 CREATE TABLE IF NOT EXISTS absences (
   id SERIAL PRIMARY KEY,
   employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,

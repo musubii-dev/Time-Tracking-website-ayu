@@ -1,10 +1,12 @@
 import Link from "next/link";
 import SheetNotice from "@/components/SheetNotice";
 import { dateKey, formatMoney, formatTime } from "@/lib/config";
+import PersonFilter from "@/components/PersonFilter";
+import { myPeopleFilter } from "@/lib/prefs";
 import { monthLabel, type Period, PERIODS, periodRange, shiftMonth } from "@/lib/periods";
 import { getOrders, isSpent, UNASSIGNED, type Order } from "@/lib/sheets";
 
-type Search = { period?: string; owner?: string };
+type Search = { period?: string };
 
 type SiteRow = { site: string; items: number; spend: number };
 
@@ -23,7 +25,6 @@ function bySite(orders: Order[]): SiteRow[] {
 export default async function SpendPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const period: Period = PERIODS.some((p) => p.key === sp.period) ? (sp.period as Period) : "month";
-  const owner = sp.owner ?? "";
   const thisMonth = dateKey().slice(0, 7);
   const [first, last] = periodRange(period, thisMonth);
 
@@ -31,7 +32,8 @@ export default async function SpendPage({ searchParams }: { searchParams: Promis
   const owners = [...new Set(orders.map((o) => o.owner).filter(Boolean))].sort();
   if (orders.some((o) => !o.owner)) owners.push(UNASSIGNED);
 
-  const mine = orders.filter((o) => !owner || (owner === UNASSIGNED ? !o.owner : o.owner === owner));
+  const chosen = new Set((await myPeopleFilter()).filter((p) => owners.includes(p)));
+  const mine = chosen.size ? orders.filter((o) => chosen.has(o.owner || UNASSIGNED)) : orders;
   const bought = mine.filter((o) => isSpent(o) && o.date);
   const inPeriod = bought.filter((o) => {
     const m = o.date!.slice(0, 7);
@@ -57,16 +59,14 @@ export default async function SpendPage({ searchParams }: { searchParams: Promis
 
   const href = (p: Partial<Search>) => {
     const params = new URLSearchParams();
-    const next = { period, owner, ...p };
+    const next = { period, ...p };
     if (next.period && next.period !== "month") params.set("period", next.period);
-    if (next.owner) params.set("owner", next.owner);
     const s = params.toString();
     return `/spend${s ? `?${s}` : ""}`;
   };
   const listHref = (site: string) => {
     const params = new URLSearchParams();
     if (site !== "No EC site") params.set("supplier", site);
-    if (owner) params.set("owner", owner);
     if (first) params.set("from", `${first}-01`);
     if (last) params.set("to", `${last}-31`);
     return `/purchases?${params}`;
@@ -87,16 +87,10 @@ export default async function SpendPage({ searchParams }: { searchParams: Promis
 
       <SheetNotice source={source} error={error} />
 
-      <nav className="who-tabs" aria-label="Person">
-        <Link href={href({ owner: "" })} aria-current={!owner ? "page" : undefined}>
-          Everyone
-        </Link>
-        {owners.map((o) => (
-          <Link key={o} href={href({ owner: o })} aria-current={owner === o ? "page" : undefined}>
-            {o}
-          </Link>
-        ))}
-      </nav>
+      <PersonFilter
+        options={owners.map((p) => ({ value: p, count: orders.filter((o) => isSpent(o) && (o.owner || UNASSIGNED) === p).length }))}
+        selected={[...chosen]}
+      />
 
       <nav className="view-tabs" aria-label="Period" style={{ marginBottom: 20 }}>
         {PERIODS.map((p) => (

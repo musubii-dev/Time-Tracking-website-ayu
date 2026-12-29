@@ -3,6 +3,8 @@ import SheetNotice from "@/components/SheetNotice";
 import StatusBadge from "@/components/StatusBadge";
 import { formatDate, formatMoney, formatTime, isDateKey } from "@/lib/config";
 import { getOrders, isSpent, STATUSES, UNASSIGNED } from "@/lib/sheets";
+import PersonFilter from "@/components/PersonFilter";
+import { myPeopleFilter } from "@/lib/prefs";
 import { refreshOrders } from "../actions";
 
 type Search = { q?: string; status?: string; supplier?: string; owner?: string; from?: string; to?: string; page?: string };
@@ -25,10 +27,13 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const owners = [...new Set(orders.map((o) => o.owner).filter(Boolean))].sort();
   if (orders.some((o) => !o.owner)) owners.push(UNASSIGNED);
 
+  // A link with ?owner= (from By person or Overview) shows that person once; otherwise the saved filter applies.
+  const chosen = new Set((await myPeopleFilter()).filter((p) => owners.includes(p)));
+  const inPeople = (who: string) => (owner ? who === owner : chosen.size === 0 || chosen.has(who));
   const matchesOthers = (o: (typeof orders)[number]) =>
     (!q || [o.orderId, o.item, o.jpKeyword, o.supplier, o.category, o.owner].some((f) => f.toLowerCase().includes(q))) &&
     (!supplier || o.supplier === supplier) &&
-    (!owner || (owner === UNASSIGNED ? !o.owner : o.owner === owner)) &&
+    inPeople(o.owner || UNASSIGNED) &&
     (!from || (o.date && o.date >= from)) &&
     (!to || (o.date && o.date <= to));
   const base = orders.filter(matchesOthers);
@@ -81,6 +86,20 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
 
       <SheetNotice source={source} error={error} />
 
+      {owner ? (
+        <p className="notice" style={{ display: "flex", gap: 12, alignItems: "center" }}>
+          Showing only <strong>{owner}</strong> from the link.
+          <Link className="btn ghost sm" href="/purchases">
+            Back to my filter
+          </Link>
+        </p>
+      ) : (
+        <PersonFilter
+          options={owners.map((p) => ({ value: p, count: orders.filter((o) => (o.owner || UNASSIGNED) === p).length }))}
+          selected={[...chosen]}
+        />
+      )}
+
       <form className="filters" method="get">
         <input className="input" name="q" placeholder="Search order, item, JP keyword…" defaultValue={sp.q ?? ""} style={{ width: 240 }} />
         <select className="input" name="status" defaultValue={status} aria-label="Status">
@@ -95,12 +114,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
             <option key={s}>{s}</option>
           ))}
         </select>
-        <select className="input" name="owner" defaultValue={owner} aria-label="In charge">
-          <option value="">Everyone</option>
-          {owners.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
+
         <input className="input" type="date" name="from" defaultValue={from} aria-label="Purchased from" />
         <input className="input" type="date" name="to" defaultValue={to} aria-label="Purchased to" />
         <button className="btn ghost">Apply</button>

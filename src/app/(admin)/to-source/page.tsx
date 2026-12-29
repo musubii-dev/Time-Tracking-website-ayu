@@ -6,11 +6,12 @@ import { toBuyItems } from "@/lib/needToSource";
 import { getOrders, orderKey, UNASSIGNED } from "@/lib/sheets";
 import { ACTOR_COOKIE, DECISION_LABEL } from "@/lib/sourcing";
 import { listEmployees } from "@/lib/time";
+import PersonFilter from "@/components/PersonFilter";
+import { requireUser } from "@/lib/auth";
+import { myPeopleFilter } from "@/lib/prefs";
 import ActorPicker from "./ActorPicker";
 import SourcingRow, { type RowData } from "./SourcingRow";
 
-const GENERAL = "general";
-const ALL = "all";
 const VIEWS = [
   { value: "new", label: "To decide" },
   { value: "buy", label: "Buy" },
@@ -28,11 +29,12 @@ function daysBetween(from: string, to: string) {
 export default async function ToSourcePage({
   searchParams,
 }: {
-  searchParams: Promise<{ who?: string; view?: string }>;
+  searchParams: Promise<{ view?: string }>;
 }) {
   const sp = await searchParams;
   const today = dateKey();
   const store = await cookies();
+  const user = await requireUser();
   const actor = store.get(ACTOR_COOKIE)?.value ?? "";
 
   const [{ orders, source, error }, employees] = await Promise.all([getOrders(), listEmployees()]);
@@ -48,20 +50,18 @@ export default async function ToSourcePage({
     .filter((n) => n && n !== UNASSIGNED)
     .sort((a, b) => a.localeCompare(b));
 
-  const who = sp.who === GENERAL || (sp.who && people.includes(sp.who)) ? sp.who : ALL;
   const view: View = VIEWS.some((v) => v.value === sp.view) ? (sp.view as View) : "new";
-
-  const inWho = (i: (typeof items)[number], w: string) =>
-    w === ALL ? true : w === GENERAL ? !i.assignee : i.assignee === w;
+  // UNASSIGNED stands for "General": items nobody is in charge of.
+  const whoOf = (i: (typeof items)[number]) => i.assignee || UNASSIGNED;
   const inView = (i: (typeof items)[number], v: View) =>
     v === "all" ? true : v === "new" ? i.decision === null : i.decision === v;
-
-  const whoTabs = [
-    { value: GENERAL, label: "General" },
-    { value: ALL, label: "Everyone" },
-    ...people.map((p) => ({ value: p, label: p })),
-  ].map((t) => ({ ...t, count: items.filter((i) => inWho(i, t.value) && i.decision === null).length }));
-  const scoped = items.filter((i) => inWho(i, who));
+  const options = [UNASSIGNED, ...people].map((p) => ({
+    value: p,
+    label: p === UNASSIGNED ? "General (no one)" : undefined,
+    count: items.filter((i) => whoOf(i) === p && i.decision === null).length,
+  }));
+  const chosen = new Set((await myPeopleFilter()).filter((p) => p === UNASSIGNED || people.includes(p)));
+  const scoped = chosen.size ? items.filter((i) => chosen.has(whoOf(i))) : items;
   const viewTabs = VIEWS.map((v) => ({ ...v, count: scoped.filter((i) => inView(i, v.value)).length }));
 
   const shown = scoped
@@ -120,13 +120,7 @@ export default async function ToSourcePage({
     };
   });
 
-  const href = (w: string, v: View) => {
-    const p = new URLSearchParams();
-    if (w !== ALL) p.set("who", w);
-    if (v !== "new") p.set("view", v);
-    const s = p.toString();
-    return `/to-source${s ? `?${s}` : ""}`;
-  };
+  const href = (v: View) => (v === "new" ? "/to-source" : `/to-source?view=${v}`);
   const buyTotal = scoped.filter((i) => i.decision === "buy").reduce((s, i) => s + i.o.total, 0);
 
   return (
@@ -139,25 +133,18 @@ export default async function ToSourcePage({
             “waiting buyer answer” or “bid” sort items into Cancel, Waiting and Bidding automatically.
           </p>
         </div>
-        <ActorPicker actor={actor} people={people} />
+        {user.admin && <ActorPicker actor={actor} people={people} />}
       </div>
 
       <SheetNotice source={source} error={error} />
 
-      <nav className="who-tabs" aria-label="In charge of">
-        {whoTabs.map((t) => (
-          <Link key={t.value} href={href(t.value, view)} aria-current={who === t.value ? "page" : undefined}>
-            {t.label}
-            <span className="tab-count">{t.count}</span>
-          </Link>
-        ))}
-      </nav>
+      <PersonFilter options={options} selected={[...chosen]} />
 
       <div className="card">
         <div className="card-head" style={{ flexWrap: "wrap" }}>
           <nav className="view-tabs" aria-label="Decision">
             {viewTabs.map((v) => (
-              <Link key={v.value} href={href(who, v.value)} aria-current={view === v.value ? "page" : undefined}>
+              <Link key={v.value} href={href(v.value)} aria-current={view === v.value ? "page" : undefined}>
                 {v.label} <span className="tab-count">{v.count}</span>
               </Link>
             ))}

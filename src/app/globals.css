@@ -1463,3 +1463,162 @@ a.link {
   border-top: 1px solid var(--line);
   margin: 0;
 }
+
+/* Login tabs reuse .view-tabs with buttons */
+.view-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.view-tabs button[aria-current="page"] {
+  background: var(--lav-100);
+  color: var(--lav-700);
+}
+
+/* Person filter: a spreadsheet-style checkbox dropdown */
+.pfilter {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.pfilter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.pfilter-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.pfilter-btn.on {
+  border-color: var(--lav-300);
+  background: var(--lav-50);
+  color: var(--lav-700);
+}
+.pfilter-key {
+  color: var(--ink-3);
+}
+.pfilter-val {
+  font-weight: 700;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pfilter-clear {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--lav-100);
+  color: var(--lav-700);
+  cursor: pointer;
+}
+.pfilter-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  width: 300px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(60, 50, 120, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pfilter-links {
+  display: flex;
+  gap: 14px;
+}
+.pfilter-links button {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--blue-700);
+  cursor: pointer;
+}
+.pfilter-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  max-height: 280px;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.pfilter-list li {
+  padding: 0 4px;
+}
+.pfilter-list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 6px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.pfilter-list label:hover {
+  background: var(--blue-50);
+}
+.pfilter-list input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--lav-500);
+}
+.pfilter-list .tab-count {
+  margin-left: auto;
+}
+.pfilter-list .muted {
+  padding: 8px 6px;
+  font-size: 13px;
+}
+.pfilter-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pfilter-foot .hint {
+  margin-right: auto;
+}
+.sidebar-user {
+  padding: 0 4px 10px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.sidebar-user strong {
+  display: block;
+  color: var(--ink);
+  font-size: 14px;
+}
