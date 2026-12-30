@@ -16,6 +16,7 @@ import { ACTOR_COOKIE, DECISION_LABEL } from "@/lib/sourcing";
 import { listEmployees } from "@/lib/time";
 import { testDiscord } from "./actions";
 import JpRunControls from "./JpRunControls";
+import AutoRefresh from "./AutoRefresh";
 import ActorPicker from "./ActorPicker";
 import SourceCard, { type CardData } from "./SourceCard";
 
@@ -181,6 +182,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         {user.admin && <ActorPicker actor={actor} people={people} />}
       </div>
 
+      <AutoRefresh />
       <SheetNotice source={source} error={error} />
 
       <PersonFilter
