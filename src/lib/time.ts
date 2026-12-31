@@ -79,6 +79,17 @@ export async function employeeStatuses(today: string): Promise<EmployeeStatus[]>
   }));
 }
 
+/** One person's clock right now: open since when, and minutes worked today (an open shift counts up to now). */
+export async function myClock(employeeId: number, today: string): Promise<{ openSince: Date | null; minutesToday: number }> {
+  const sql = await db();
+  const [row] = await sql<{ open_since: Date | null; minutes: number | null }>`
+    SELECT
+      (SELECT clock_in FROM time_entries WHERE employee_id = ${employeeId} AND clock_out IS NULL) AS open_since,
+      (SELECT SUM(EXTRACT(EPOCH FROM (COALESCE(clock_out, NOW()) - clock_in)) / 60) FROM time_entries
+        WHERE employee_id = ${employeeId} AND (clock_in AT TIME ZONE ${TIMEZONE})::date = ${today}) AS minutes`;
+  return { openSince: row?.open_since ?? null, minutesToday: Number(row?.minutes ?? 0) };
+}
+
 export async function getPinHash(employeeId: number): Promise<{ name: string; pinHash: string } | null> {
   const sql = await db();
   const [row] = await sql<{ name: string; pin_hash: string }>`

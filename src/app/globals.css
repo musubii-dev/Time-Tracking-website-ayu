@@ -1967,3 +1967,56 @@ a.link {
   cursor: pointer;
   font-size: 15px;
 }
+/* Staff member's own clock, above Sign out */
+.clockbox {
+  margin-top: auto;
+  margin-bottom: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: white;
+  border: 1px solid var(--line, #e6e3f3);
+  display: grid;
+  gap: 8px;
+}
+.clockbox + .sidebar-foot {
+  margin-top: 0;
+}
+.clockbox-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.clockbox .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b9b6c9;
+}
+.clockbox.is-in .dot {
+  background: #2e9d62;
+  box-shadow: 0 0 0 3px rgba(46, 157, 98, 0.18);
+}
+.clockbox-today {
+  font-size: 12px;
+  color: var(--muted, #7a7790);
+}
+.clockbox-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.clockbox-btns .btn {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.clockbox-msg {
+  margin: 0;
+  font-size: 12px;
+  color: #2e7d55;
+}
+.clockbox-msg.bad {
+  color: #b3413a;
+}
