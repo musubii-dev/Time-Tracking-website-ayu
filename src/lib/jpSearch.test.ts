@@ -18,6 +18,9 @@ test("titles match the keyword across width, case and hyphens; accessories are l
   assert.ok(!oc("オシアナス OCW-S100 交換用ベルト"));
   assert.ok(oc("カシオ オシアナス OCW-S100 電波ソーラー 余りコマ2コマ付"), "spare links included with the watch is fine");
   assert.ok(oc("稼働品 CASIO OCEANUS オシアナス OCW-S100 チタン"));
+  const so = titleMatcher("すーぱーそに子 スペースポリス -ブラック");
+  assert.ok(!so("すーぱーそに子 フィギュア スペースポリス ~ブラック&ブルーver.~ 未開封"), "excluded word");
+  assert.ok(so("すーぱーそに子 スペースポリスver. フィギュア タイトー"));
   const sp = titleMatcher("スノーピーク ST-032FW");
   assert.ok(!sp("スノーピーク 焚火台L フローガ L ST-032FW ペレット用　ロストル"), "grate for the fire pit is not the fire pit");
   assert.ok(sp("スノーピーク フローガ L ST-032FW 新品未使用"));
