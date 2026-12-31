@@ -30,7 +30,7 @@ const NOT_THE_ITEM =
   /カタログ|説明書|取扱説明|マニュアル|雑誌|空箱|箱のみ|外箱のみ|ケースのみ|カバー|ストラップ|まとめ|まとめ売り|\d+点セット|部品取り|パーツのみ|互換|対応|用ケース|用ストラップ|ジャンクパーツ/;
 /** Spare parts sold on their own (watch links, bands, case backs…), which carry the full model name in the title. */
 const PART_ONLY =
-  /純正コマ|調整コマ(?!.?付)|\dコマ(?!.?付)|コマのみ|バンドのみ|ベルトのみ|ブレスのみ|替えベルト|替えバンド|交換用|交換ベルト|リューズのみ|風防のみ|裏蓋|文字盤のみ|ムーブメントのみ|本体なし|本体無し|ロストル|用\s*(?:網|ネット|プレート|バッグ|袋|スタンド|台座|アダプター)/;
+  /純正コマ|調整コマ(?!.?付)|\dコマ(?!.?付)|コマのみ|バンドのみ|ベルトのみ|ブレスのみ|替えベルト|替えバンド|交換用|交換ベルト|リューズのみ|風防のみ|裏蓋|裏フタ|アジャストコマ(?!.?付)|文字盤のみ|ムーブメントのみ|本体なし|本体無し|ロストル|用\s*(?:網|ネット|プレート|バッグ|袋|スタンド|台座|アダプター)/;
 /** Various-artists compilations list many artists in the title, so they match an artist's keyword without being the album. */
 const COMPILATION = /\bV\.?\s?A\.?(?![a-z])|オムニバス|コンピレーション|various\s*artists/i;
 const JUNK = /ジャンク|動作未確認|未確認|通電のみ|故障|不良|現状品|現状渡し|難あり|訳あり|部品取り|欠品/;
@@ -46,30 +46,48 @@ export function squash(s: string): string {
     .replace(/[\s\-‐ー_.・/]+/g, "");
 }
 
+/** Like squash, but a separator between two digits stays as "|", so "S100-1AJF" can't read as "S1001AJF". */
+function squashModel(s: string): string {
+  return s
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/(\d)[\s\-‐ー_.・/]+(?=\d)/g, "$1|")
+    .replace(/[\s\-‐ー_.・/]+/g, "");
+}
+
+/** `w` occurs in `t`, and a word ending in a digit isn't followed by another digit: "OCW-S100" is not "OCW-S1000". */
+function hasWord(t: string, w: string): boolean {
+  if (!/\d$/.test(w)) return t.includes(w);
+  for (let i = t.indexOf(w); i >= 0; i = t.indexOf(w, i + 1)) if (!/\d/.test(t[i + w.length] ?? "")) return true;
+  return false;
+}
+
 /** A title matches when it holds every word of the keyword (model numbers first; ignoring spacing and width). */
 /** Keyword words starting with "-" are exclusions: "スペースポリス -ブラック" leaves out the Black & Blue version. */
 export function splitKeyword(keyword: string): { search: string; exclude: string[] } {
   const parts = keyword.normalize("NFKC").split(/\s+/).filter(Boolean);
   return {
     search: parts.filter((w) => !w.startsWith("-")).join(" "),
-    exclude: parts.filter((w) => w.startsWith("-") && w.length > 1).map((w) => squash(w.slice(1))).filter(Boolean),
+    exclude: parts.filter((w) => w.startsWith("-") && w.length > 1).map((w) => squashModel(w.slice(1))).filter(Boolean),
   };
 }
 
-export function titleMatcher(keyword: string): (title: string) => boolean {
+export function titleMatcher(keyword: string): (title: string, url?: string) => boolean {
   const { search, exclude } = splitKeyword(keyword);
   const words = search
     .split(/\s+/)
-    .map(squash)
+    .map(squashModel)
     .filter((w) => w.length >= 2);
   const wantsCompilation = COMPILATION.test(keyword.normalize("NFKC"));
-  return (title) => {
-    const t = squash(title);
+  // url: an exclusion also matches the listing URL, so "-m55968727547" leaves out that one listing.
+  return (title, url = "") => {
+    const t = squashModel(title);
+    const u = url.toLowerCase();
     const raw = title.normalize("NFKC");
     return (
       words.length > 0 &&
-      words.every((w) => t.includes(w)) &&
-      !exclude.some((w) => t.includes(w)) &&
+      words.every((w) => hasWord(t, w)) &&
+      !exclude.some((w) => t.includes(w) || (u !== "" && u.includes(w))) &&
       !NOT_THE_ITEM.test(raw) &&
       !PART_ONLY.test(raw) &&
       (wantsCompilation || !COMPILATION.test(raw))
@@ -275,7 +293,7 @@ export async function searchJapan(keyword: string, max: number): Promise<{ found
   const settled = await Promise.allSettled([searchMercari(search, max), searchYahoo(search, max)]);
   const found: Found[] = [];
   for (const s of settled) {
-    if (s.status === "fulfilled") found.push(...s.value.filter((f) => match(f.title)));
+    if (s.status === "fulfilled") found.push(...s.value.filter((f) => match(f.title, f.url)));
     else errors.push(s.reason instanceof Error ? s.reason.message : String(s.reason));
   }
   return { found, errors };
