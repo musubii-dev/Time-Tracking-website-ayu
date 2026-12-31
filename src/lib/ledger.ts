@@ -1,7 +1,7 @@
 import "server-only";
 import { JWT } from "google-auth-library";
 import { dateKey } from "./config";
-import { credentials } from "./sheets";
+import { credentials, ecSiteFromUrl } from "./sheets";
 
 // Antique Ledger, "purchasd" tab: one row per bought item. Found by tab id, so a rename doesn't break it.
 const LEDGER_ID = process.env.LEDGER_SHEET_ID || "1n5kEFHYC5Zsgio1b6H7n4gqLgucQun-o6FgdIkmSHRQ";
@@ -23,12 +23,6 @@ const key = (h: unknown) => String(h ?? "").trim().toLowerCase();
 /** Google Sheets date serial for a YYYY-MM-DD date. */
 const serial = (ymd: string) => Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10)) / 86_400_000 + 25569;
 
-const EC_SITE: [RegExp, string][] = [
-  [/jp\.mercari\.com/i, "メルカリ - Merukari"],
-  [/paypayfleamarket/i, "Paypay - Paypay"],
-  [/auctions?\.yahoo\.co\.jp/i, "ヤフオク - Yahoo Auction"],
-];
-
 /** Column index → value for one ledger row, from the Sold Log row (by header name). Pure, so it is tested. */
 export function ledgerCells(head: string[], soldLog: Record<string, Cell>, buyer: string, today: string): [number, Cell][] {
   const sl = Object.fromEntries(Object.entries(soldLog).map(([k, v]) => [key(k), v]));
@@ -38,7 +32,7 @@ export function ledgerCells(head: string[], soldLog: Record<string, Cell>, buyer
     let v: Cell | undefined = h === "purchased by" ? buyer : sl[FROM_SOLD_LOG[h] ?? h];
     if (h === "purchase date" && !v) v = serial(today);
     if (h === "prosessor") v = buyer; // Processor = Purchased by
-    if (h === "ec site" && !v) v = EC_SITE.find(([re]) => re.test(String(sl["purchase url"] ?? "")))?.[1];
+    if (h === "ec site" && !v) v = ecSiteFromUrl(String(sl["purchase url"] ?? "")) || v;
     if (v !== undefined && v !== "") out.push([i, v]);
   });
   return out;
@@ -48,6 +42,19 @@ export function ledgerCells(head: string[], soldLog: Record<string, Cell>, buyer
  * Adds (or updates) the bought item's row in the ledger, copied from its Sold Log row.
  * Row match: same SKU; otherwise the first empty row. Values go in RAW; "In Charged of" gets the tab's XLOOKUP formula.
  */
+// Cells people fill when they log a purchase. A row with any of them, or a name in "Purchased by"
+// (rows staff set up ahead with their name), is in use. Formula cells (#N/A) don't count.
+const IN_USE = ["sku", "products_id", "category", "keyword", "identity", "jp keyword", "purchase url", "ec site", "memo", "product cost", "comment", "purchased by", "prosessor"];
+
+/** 0-based index of the first row after the last row in use: never a row someone already filled or set up. */
+export function blankRow(rows: Cell[][], head: string[]): number {
+  const cols = IN_USE.map((h) => head.indexOf(h)).filter((i) => i >= 0);
+  for (let i = rows.length - 1; i >= 2; i--) {
+    if (cols.some((c) => String(rows[i]?.[c] ?? "").trim())) return i + 1;
+  }
+  return 2;
+}
+
 export async function reportToLedger(soldLog: Record<string, Cell>, buyer: string): Promise<{ row: number; added: boolean }> {
   const creds = credentials();
   if (!creds) throw new Error("Google is not connected.");
@@ -67,14 +74,10 @@ export async function reportToLedger(soldLog: Record<string, Cell>, buyer: strin
   if (skuCol < 0) throw new Error('The ledger has no "SKU" column.');
 
   const sku = String(soldLog["SKU"] ?? "").trim();
-  // Same SKU already reported: update that row. Else the first row with no SKU and no tracking number.
+  // Same SKU already reported: update that row. Else the first blank row after the last one in use.
   let row = sku ? rows.findIndex((r, i) => i >= 2 && String(r[skuCol] ?? "").trim() === sku) : -1;
   const added = row < 0;
-  if (added) {
-    const tr = col("tracking number");
-    row = rows.findIndex((r, i) => i >= 2 && !String(r[skuCol] ?? "").trim() && (tr < 0 || !String(r[tr] ?? "").trim()));
-    if (row < 0) row = rows.length;
-  }
+  if (added) row = blankRow(rows, head);
   const n = row + 1;
 
   const data = ledgerCells(head, soldLog, buyer, dateKey()).map(([i, v]) => ({

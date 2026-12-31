@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ledgerCells } from "./ledger";
+import { blankRow, ledgerCells } from "./ledger";
 import { idFromUrl } from "./sheets";
 
 const HEAD = ["moved", "Tracking number", "Purchase Date", "SKU", "products_id", "Category", "Keyword", "Identity", "JP Keyword", "Appendix", "Purchase URL", "Sourcing Type", "Receiver", "EC site", "Memo", "Product Cost", "Comment", "In Charged of", "Purchased by", "Prosessor", "Photo URL", "PURL"];
@@ -38,4 +38,26 @@ test("cost preview follows the Sold Log formulas", async () => {
   assert.equal(Math.round(p.pcr! * 100), 77);
   assert.equal(p.overBudget, true);
   assert.equal(previewCost(base, 13132).overBudget, false, "at the budget is fine");
+});
+
+test("a new purchase goes after the last row in use, never into a set-up row", () => {
+  const head = ["moved", "tracking number", "purchase date", "sku", "products_id", "purchased by", "in charged of"];
+  const rows = [
+    ["B2019"], head,
+    ["FALSE", "", "12/31/2026", "m1", "m1", "Mima", "Mima"],
+    ["FALSE", "", "12/31/2026", "", "m82600545531", "P'Mae", "#N/A"], // being filled, no SKU yet
+    ["FALSE", "", "12/31/2026", "", "", "P'Mae", "#N/A"], // set up ahead by P'Mae
+    ["FALSE", "", "12/31/2026", "", "", "", "#N/A"],
+    ["FALSE", "", "12/31/2026", "", "", "", "#N/A"],
+  ];
+  assert.equal(blankRow(rows, head), 5);
+  assert.equal(blankRow(rows.slice(0, 2), head), 2);
+});
+
+test("Mercari Shops: 6-character SKU and the Shops EC site", () => {
+  const url = "https://jp.mercari.com/shops/product/2JatD5cxq5ohGDZsUWkqav";
+  assert.equal(idFromUrl(url), "2JatD5");
+  const head = ["sku", "purchase url", "ec site"];
+  const cells = new Map(ledgerCells(head, { SKU: "2JatD5", "Purchase URL": url, "EC site": "" }, "Ayu", "2026-12-31"));
+  assert.equal(cells.get(2), "メルカリショップ - Merukari Shop");
 });
