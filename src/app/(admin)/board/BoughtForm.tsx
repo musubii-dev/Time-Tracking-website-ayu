@@ -9,7 +9,7 @@ function idFromUrl(url: string): string {
   const u = url.trim();
   const m =
     u.match(/jp\.mercari\.com\/item\/(m\d+)/i) ??
-    u.match(/mercari\.com\/shops\/product\/([A-Za-z0-9]+)/i) ??
+    u.match(/mercari\.com\/shops\/product\/([A-Za-z0-9]{1,6})/i) ?? // Shops: the ledger uses the first 6 characters
     u.match(/paypayfleamarket\.yahoo\.co\.jp\/item\/(z\d+)/i) ??
     u.match(/auctions?\.yahoo\.co\.jp\/(?:jp\/)?auction\/([a-z]?\d+)/i) ??
     u.match(/amazon\.co\.jp\/(?:.*\/)?(?:dp|gp\/product)\/([A-Z0-9]{10})/i) ??

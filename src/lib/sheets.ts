@@ -1,6 +1,7 @@
 import "server-only";
 import { requestScope } from "./background";
 import { JWT } from "google-auth-library";
+import { dateKey } from "./config";
 
 /** One sourcing purchase: an item bought from a Japanese shop for an eBay order. */
 export type Order = {
@@ -278,12 +279,21 @@ async function fetchSheet(): Promise<Order[]> {
   return toOrders(rows, fields);
 }
 
+/** EC site dropdown value for a listing URL, as the Sold Log and the ledger write it. */
+const EC_SITE: [RegExp, string][] = [
+  [/mercari\.com\/shops/i, "メルカリショップ - Merukari Shop"],
+  [/jp\.mercari\.com/i, "メルカリ - Merukari"],
+  [/paypayfleamarket/i, "Paypay - Paypay"],
+  [/auctions?\.yahoo\.co\.jp/i, "ヤフオク - Yahoo Auction"],
+];
+export const ecSiteFromUrl = (url: string) => EC_SITE.find(([re]) => re.test(url))?.[1] ?? "";
+
 /** Purchase id from a listing URL: Mercari m…, Mercari Shops product id, Yahoo auction id, PayPay z…, Amazon ASIN. */
 export function idFromUrl(url: string): string {
   const u = url.trim();
   const m =
     u.match(/jp\.mercari\.com\/item\/(m\d+)/i) ??
-    u.match(/mercari\.com\/shops\/product\/([A-Za-z0-9]+)/i) ??
+    u.match(/mercari\.com\/shops\/product\/([A-Za-z0-9]{1,6})/i) ?? // Shops: the ledger uses the first 6 characters
     u.match(/paypayfleamarket\.yahoo\.co\.jp\/item\/(z\d+)/i) ??
     u.match(/auctions?\.yahoo\.co\.jp\/(?:jp\/)?auction\/([a-z]?\d+)/i) ??
     u.match(/amazon\.co\.jp\/(?:.*\/)?(?:dp|gp\/product)\/([A-Z0-9]{10})/i) ??
@@ -310,7 +320,7 @@ export async function writePurchase(
   const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}`;
   const top = await jwt.request<{ values?: string[][] }>({ url: `${base}/values/${encodeURIComponent(`${quoted}!A1:ZZ6`)}` });
   const found = findColumns(top.data.values ?? []);
-  const { orderId: oc, ebayItemId: ic, url: uc, sku: sc, sourced: dc, cost: pc } = found?.cols ?? {};
+  const { orderId: oc, ebayItemId: ic, url: uc, sku: sc, sourced: dc, cost: pc, purchaseDate: fc, supplier: ec } = found?.cols ?? {};
   if (!found || oc === undefined || ic === undefined || uc === undefined || sc === undefined) {
     throw new Error('The Sold Log needs "Order Number", "eBay Item Id", "Purchase URL" and "SKU" columns.');
   }
@@ -318,11 +328,21 @@ export async function writePurchase(
   const params = new URLSearchParams({ majorDimension: "COLUMNS" });
   params.append("ranges", `${quoted}!${colLetter(oc)}${first}:${colLetter(oc)}`);
   params.append("ranges", `${quoted}!${colLetter(ic)}${first}:${colLetter(ic)}`);
+  if (fc !== undefined) params.append("ranges", `${quoted}!${colLetter(fc)}${first}:${colLetter(fc)}`);
+  if (ec !== undefined) params.append("ranges", `${quoted}!${colLetter(ec)}${first}:${colLetter(ec)}`);
   const res = await jwt.request<{ valueRanges?: { values?: string[][] }[] }>({ url: `${base}/values:batchGet?${params}` });
-  const [ids = [], items = []] = (res.data.valueRanges ?? []).map((vr) => vr.values?.[0] ?? []);
+  const ranges = (res.data.valueRanges ?? []).map((vr) => vr.values?.[0] ?? []);
+  const [ids = [], items = []] = ranges;
+  const dates = fc !== undefined ? (ranges[2] ?? []) : [];
+  const sites = ec !== undefined ? (ranges[fc !== undefined ? 3 : 2] ?? []) : [];
   const rows = ids.flatMap((v, i) => (clean(v) === o.orderId && clean(items[i]) === o.ebayItemId ? [first + i] : []));
   if (rows.length !== 1) throw new Error(rows.length ? "This order is on several rows; edit it in the sheet." : "Order not found in the Sold Log.");
   const row = rows[0];
+  // Bought now: fill Purchase Date with today (JST) when empty. Tracking number is never written.
+  const today = dateKey();
+  const needsDate = url && fc !== undefined && !clean(dates[row - first]);
+  // EC site dropdown, when empty and the URL names a known site.
+  const site = url && ec !== undefined && !clean(sites[row - first]) ? ecSiteFromUrl(url) : "";
   await jwt.request({
     url: `${base}/values:batchUpdate`,
     method: "POST",
@@ -334,9 +354,19 @@ export async function writePurchase(
         // Bought: tick "Sourced". A cleared URL leaves the tick as it is.
         ...(url && dc !== undefined ? [{ range: `${quoted}!${colLetter(dc)}${row}`, values: [[true]] }] : []),
         ...(cost !== null && pc !== undefined ? [{ range: `${quoted}!${colLetter(pc)}${row}`, values: [[cost]] }] : []),
+        ...(site ? [{ range: `${quoted}!${colLetter(ec!)}${row}`, values: [[site]] }] : []),
       ],
     },
   });
+  if (needsDate) {
+    // Typed like a person would (M/D/YYYY), so the cell keeps the column's date format.
+    const [y, m, d] = today.split("-").map(Number);
+    await jwt.request({
+      url: `${base}/values/${encodeURIComponent(`${quoted}!${colLetter(fc!)}${row}`)}?valueInputOption=USER_ENTERED`,
+      method: "PUT",
+      data: { values: [[`${m}/${d}/${y}`]] },
+    });
+  }
   cache = null;
   // The whole row after the write, by header name, with plain numbers and date serials (for the ledger copy).
   const [head, line] = await Promise.all(
