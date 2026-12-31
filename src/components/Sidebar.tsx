@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/app/login/actions";
 import Logo from "@/components/Logo";
+import ClockBox, { type MyClock } from "@/components/ClockBox";
 
 const icons = {
   board: <path d="M3 3h5v18H3zM10 3h5v12h-5zM17 3h4v8h-4z" />,
@@ -48,7 +49,7 @@ const sections = [
   },
 ];
 
-export default function Sidebar({ user }: { user: { name: string; admin: boolean } }) {
+export default function Sidebar({ user, clock }: { user: { name: string; admin: boolean }; clock?: MyClock }) {
   const pathname = usePathname();
   // Time tracking pages need the admin password.
   const shown = user.admin ? sections : sections.filter((s) => s.label !== "Time tracking");
@@ -71,6 +72,7 @@ export default function Sidebar({ user }: { user: { name: string; admin: boolean
           </div>
         ))}
       </nav>
+      {clock && <ClockBox clock={clock} />}
       <form action={logout} className="sidebar-foot">
         <div className="sidebar-user">
           Signed in as
