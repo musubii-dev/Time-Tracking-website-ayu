@@ -48,11 +48,15 @@ const IN_USE = ["sku", "products_id", "category", "keyword", "identity", "jp key
 
 /** 0-based index of the first row after the last row in use: never a row someone already filled or set up. */
 export function blankRow(rows: Cell[][], head: string[]): number {
-  const cols = IN_USE.map((h) => head.indexOf(h)).filter((i) => i >= 0);
-  for (let i = rows.length - 1; i >= 2; i--) {
-    if (cols.some((c) => String(rows[i]?.[c] ?? "").trim())) return i + 1;
-  }
+  for (let i = rows.length - 1; i >= 2; i--) if (inUse(rows[i], head)) return i + 1;
   return 2;
+}
+
+export function inUse(row: Cell[] | undefined, head: string[]): boolean {
+  return IN_USE.some((h) => {
+    const c = head.indexOf(h);
+    return c >= 0 && String(row?.[c] ?? "").trim() !== "";
+  });
 }
 
 export async function reportToLedger(soldLog: Record<string, Cell>, buyer: string): Promise<{ row: number; added: boolean }> {
@@ -78,7 +82,15 @@ export async function reportToLedger(soldLog: Record<string, Cell>, buyer: strin
   let row = sku ? rows.findIndex((r, i) => i >= 2 && String(r[skuCol] ?? "").trim() === sku) : -1;
   const added = row < 0;
   if (added) row = blankRow(rows, head);
-  const n = row + 1;
+  let n = row + 1;
+  // Someone may be typing in the sheet right now: read the chosen row again just before writing,
+  // and move further down while it has been filled or claimed since the first read.
+  for (let tries = 0; added; tries++) {
+    const now = await jwt.request<{ values?: string[][] }>({ url: `${base}/values/${encodeURIComponent(`${q}!A${n}:Z${n}`)}` });
+    if (!inUse(now.data.values?.[0], head)) break;
+    if (tries >= 5) throw new Error("The ledger is busy (rows keep filling up). Try Save again in a minute.");
+    n++;
+  }
 
   const data = ledgerCells(head, soldLog, buyer, dateKey()).map(([i, v]) => ({
     range: `${q}!${String.fromCharCode(65 + i)}${n}`,
