@@ -99,6 +99,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     item: i.o.item,
     jpKeyword: i.o.jpKeyword,
     url: i.o.url,
+    sku: i.o.sku,
     orderUrl: i.o.orderUrl,
     costLabel: i.o.total ? formatMoney(i.o.total) : "",
     badge,
@@ -249,7 +250,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
               <li className="board-rows-head" aria-hidden="true">
                 <span>Order</span>
                 <span>Best JP pick</span>
-                <span>Status</span>
+                <span>Bought</span>
               </li>
               {toSource.map((c) => (
                 <SourceCard key={c.key} card={c} people={people} />

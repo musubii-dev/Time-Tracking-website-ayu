@@ -65,7 +65,7 @@ h3 {
 /* ---------- App shell ---------- */
 .shell {
   display: grid;
-  grid-template-columns: 248px 1fr;
+  grid-template-columns: 200px 1fr;
   min-height: 100vh;
 }
 
@@ -85,10 +85,11 @@ h3 {
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 10px;
+  gap: 8px;
+  padding: 0 6px;
   font-weight: 800;
-  font-size: 18px;
+  font-size: 16px;
+  white-space: nowrap;
 }
 
 .brand-mark {
@@ -2018,5 +2019,41 @@ a.link {
   color: #2e7d55;
 }
 .clockbox-msg.bad {
+  color: #b3413a;
+}
+/* Bought URL + ID, in the last column of Need to source */
+.bought {
+  display: grid;
+  gap: 6px;
+}
+.bought label {
+  display: grid;
+  gap: 2px;
+}
+.bought label span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted, #7a7790);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.bought .input {
+  padding: 6px 8px;
+  font-size: 12.5px;
+  min-width: 0;
+}
+.bought-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.bought-msg {
+  margin: 0;
+  font-size: 12px;
+  color: #2e7d55;
+}
+.bought-msg.bad {
   color: #b3413a;
 }
