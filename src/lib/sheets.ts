@@ -1,6 +1,7 @@
 import "server-only";
 import { requestScope } from "./background";
 import { JWT } from "google-auth-library";
+import { dateKey } from "./config";
 
 /** One sourcing purchase: an item bought from a Japanese shop for an eBay order. */
 export type Order = {
@@ -310,7 +311,7 @@ export async function writePurchase(
   const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}`;
   const top = await jwt.request<{ values?: string[][] }>({ url: `${base}/values/${encodeURIComponent(`${quoted}!A1:ZZ6`)}` });
   const found = findColumns(top.data.values ?? []);
-  const { orderId: oc, ebayItemId: ic, url: uc, sku: sc, sourced: dc, cost: pc } = found?.cols ?? {};
+  const { orderId: oc, ebayItemId: ic, url: uc, sku: sc, sourced: dc, cost: pc, purchaseDate: fc } = found?.cols ?? {};
   if (!found || oc === undefined || ic === undefined || uc === undefined || sc === undefined) {
     throw new Error('The Sold Log needs "Order Number", "eBay Item Id", "Purchase URL" and "SKU" columns.');
   }
@@ -318,11 +319,15 @@ export async function writePurchase(
   const params = new URLSearchParams({ majorDimension: "COLUMNS" });
   params.append("ranges", `${quoted}!${colLetter(oc)}${first}:${colLetter(oc)}`);
   params.append("ranges", `${quoted}!${colLetter(ic)}${first}:${colLetter(ic)}`);
+  if (fc !== undefined) params.append("ranges", `${quoted}!${colLetter(fc)}${first}:${colLetter(fc)}`);
   const res = await jwt.request<{ valueRanges?: { values?: string[][] }[] }>({ url: `${base}/values:batchGet?${params}` });
-  const [ids = [], items = []] = (res.data.valueRanges ?? []).map((vr) => vr.values?.[0] ?? []);
+  const [ids = [], items = [], dates = []] = (res.data.valueRanges ?? []).map((vr) => vr.values?.[0] ?? []);
   const rows = ids.flatMap((v, i) => (clean(v) === o.orderId && clean(items[i]) === o.ebayItemId ? [first + i] : []));
   if (rows.length !== 1) throw new Error(rows.length ? "This order is on several rows; edit it in the sheet." : "Order not found in the Sold Log.");
   const row = rows[0];
+  // Bought now: fill Purchase Date with today (JST) when empty. Tracking number is never written.
+  const today = dateKey();
+  const needsDate = url && fc !== undefined && !clean(dates[row - first]);
   await jwt.request({
     url: `${base}/values:batchUpdate`,
     method: "POST",
@@ -334,9 +339,19 @@ export async function writePurchase(
         // Bought: tick "Sourced". A cleared URL leaves the tick as it is.
         ...(url && dc !== undefined ? [{ range: `${quoted}!${colLetter(dc)}${row}`, values: [[true]] }] : []),
         ...(cost !== null && pc !== undefined ? [{ range: `${quoted}!${colLetter(pc)}${row}`, values: [[cost]] }] : []),
+
       ],
     },
   });
+  if (needsDate) {
+    // Typed like a person would (M/D/YYYY), so the cell keeps the column's date format.
+    const [y, m, d] = today.split("-").map(Number);
+    await jwt.request({
+      url: `${base}/values/${encodeURIComponent(`${quoted}!${colLetter(fc!)}${row}`)}?valueInputOption=USER_ENTERED`,
+      method: "PUT",
+      data: { values: [[`${m}/${d}/${y}`]] },
+    });
+  }
   cache = null;
   // The whole row after the write, by header name, with plain numbers and date serials (for the ledger copy).
   const [head, line] = await Promise.all(

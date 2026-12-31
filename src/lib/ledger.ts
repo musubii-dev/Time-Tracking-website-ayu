@@ -15,8 +15,8 @@ const FROM_SOLD_LOG: Record<string, string> = {
   prosessor: "processor",
   products_id: "product_id",
 };
-// Filled by the ledger's own formulas, or later by hand.
-const SKIP = new Set(["moved", "in charged of", "photo url", "purl", "taken date", "price", "photo status", "invoice seller", "memo"]);
+// Never written: filled by the ledger's own formulas or by hand ("moved" and "Tracking number" stay as they are).
+const SKIP = new Set(["moved", "tracking number", "in charged of", "photo url", "purl", "taken date", "price", "photo status", "invoice seller", "memo"]);
 
 const key = (h: unknown) => String(h ?? "").trim().toLowerCase();
 
@@ -37,7 +37,7 @@ export function ledgerCells(head: string[], soldLog: Record<string, Cell>, buyer
     if (!h || SKIP.has(h)) return;
     let v: Cell | undefined = h === "purchased by" ? buyer : sl[FROM_SOLD_LOG[h] ?? h];
     if (h === "purchase date" && !v) v = serial(today);
-    if (h === "prosessor" && !v) v = buyer;
+    if (h === "prosessor") v = buyer; // Processor = Purchased by
     if (h === "ec site" && !v) v = EC_SITE.find(([re]) => re.test(String(sl["purchase url"] ?? "")))?.[1];
     if (v !== undefined && v !== "") out.push([i, v]);
   });
