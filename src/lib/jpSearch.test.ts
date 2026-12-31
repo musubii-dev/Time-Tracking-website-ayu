@@ -13,6 +13,14 @@ test("titles match the keyword across width, case and hyphens; accessories are l
   assert.ok(!ss("V.A. / HITS '80s [CD] 1998年 a-ha/ストロベリー・スウィッチブレイド/他"), "compilation left out");
   assert.ok(ss("ストロベリー・スウィッチブレイド ふたりのイエスタデイ 帯付 CD"));
   assert.ok(titleMatcher("V.A. HITS 80s CD")("V.A. / HITS '80s [CD]"), "unless asked for");
+  const oc = titleMatcher("オシアナス OCW-S100");
+  assert.ok(!oc("良品 カシオ オシアナス OCW-S100 純正コマ 5コマ ブラックカラー 18ｍｍ用"), "watch links are not the watch");
+  assert.ok(!oc("オシアナス OCW-S100 交換用ベルト"));
+  assert.ok(oc("カシオ オシアナス OCW-S100 電波ソーラー 余りコマ2コマ付"), "spare links included with the watch is fine");
+  assert.ok(oc("稼働品 CASIO OCEANUS オシアナス OCW-S100 チタン"));
+  const sp = titleMatcher("スノーピーク ST-032FW");
+  assert.ok(!sp("スノーピーク 焚火台L フローガ L ST-032FW ペレット用　ロストル"), "grate for the fire pit is not the fire pit");
+  assert.ok(sp("スノーピーク フローガ L ST-032FW 新品未使用"));
 });
 
 test("working status from the title", () => {

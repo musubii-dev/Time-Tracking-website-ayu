@@ -28,6 +28,9 @@ const TIMEOUT_MS = 12_000;
 /** Accessories, paper items, lots and other things that share the keyword but aren't the product. */
 const NOT_THE_ITEM =
   /カタログ|説明書|取扱説明|マニュアル|雑誌|空箱|箱のみ|外箱のみ|ケースのみ|カバー|ストラップ|まとめ|まとめ売り|\d+点セット|部品取り|パーツのみ|互換|対応|用ケース|用ストラップ|ジャンクパーツ/;
+/** Spare parts sold on their own (watch links, bands, case backs…), which carry the full model name in the title. */
+const PART_ONLY =
+  /純正コマ|調整コマ(?!.?付)|\dコマ(?!.?付)|コマのみ|バンドのみ|ベルトのみ|ブレスのみ|替えベルト|替えバンド|交換用|交換ベルト|リューズのみ|風防のみ|裏蓋|文字盤のみ|ムーブメントのみ|本体なし|本体無し|ロストル|用\s*(?:網|ネット|プレート|バッグ|袋|スタンド|台座|アダプター)/;
 /** Various-artists compilations list many artists in the title, so they match an artist's keyword without being the album. */
 const COMPILATION = /\bV\.?\s?A\.?(?![a-z])|オムニバス|コンピレーション|various\s*artists/i;
 const JUNK = /ジャンク|動作未確認|未確認|通電のみ|故障|不良|現状品|現状渡し|難あり|訳あり|部品取り|欠品/;
@@ -58,6 +61,7 @@ export function titleMatcher(keyword: string): (title: string) => boolean {
       words.length > 0 &&
       words.every((w) => t.includes(w)) &&
       !NOT_THE_ITEM.test(raw) &&
+      !PART_ONLY.test(raw) &&
       (wantsCompilation || !COMPILATION.test(raw))
     );
   };

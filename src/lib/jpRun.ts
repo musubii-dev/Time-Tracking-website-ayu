@@ -34,8 +34,9 @@ export async function checkOrder(o: Order, keywordOverride?: string): Promise<Ch
   const notes: string[] = [];
   let { found, errors } = await searchJapan(keyword, Math.max(maxBuy, 0));
   const words = keyword.split(/\s+/);
-  if (found.length === 0 && words.length > 1) {
-    const shorter = words.slice(0, -1).join(" ");
+  const shorter = words.slice(0, -1).join(" ");
+  // Retry without the last word only while a model number is left; "スノーピーク" alone matches stickers.
+  if (found.length === 0 && words.length > 1 && /\d/.test(shorter)) {
     ({ found, errors } = await searchJapan(shorter, Math.max(maxBuy, 0)));
     if (found.length) notes.push(`Searched "${shorter}" (full keyword found nothing)`);
   }
@@ -50,14 +51,19 @@ export async function checkOrder(o: Order, keywordOverride?: string): Promise<Ch
   const w = wTax(totalCost(best));
   const shipNote = best.shipping === null ? " (domestic shipping not shown, counted ¥1,000)" : "";
   if (w < o.estShip) return { order: o, keyword, verdict: "LOW PROFIT", best, runnerUp, check: `TOO LOW: w/Tax ${yen(w)} < est. ship ${yen(o.estShip)}${shipNote}`, notes: notes.join(" · ") };
-  const risky = best.operation.startsWith("JUNK") || best.condition === "Worn" || best.condition === "Poor";
+  // A price far under the other matches is usually a part or accessory the title filter missed.
+  const prices = ranked.map((f) => f.price).sort((a, b) => a - b);
+  const median = prices[Math.floor(prices.length / 2)];
+  const tooCheap = prices.length >= 3 && best.price < median * 0.35;
+  const badCondition = best.operation.startsWith("JUNK") || best.condition === "Worn" || best.condition === "Poor";
+  const risky = badCondition || tooCheap;
   return {
     order: o,
     keyword,
     verdict: risky ? "CHECK" : "BUY",
     best,
     runnerUp,
-    check: `OK: w/Tax ${yen(w)} ≥ est. ship ${yen(o.estShip)}${shipNote}${risky ? " · check condition first" : ""}`,
+    check: `OK: w/Tax ${yen(w)} ≥ est. ship ${yen(o.estShip)}${shipNote}${badCondition ? " · check condition first" : ""}${tooCheap ? ` · PRICE FAR BELOW OTHER MATCHES (median ${yen(median)}): check it is the whole item, not a part` : ""}`,
     notes: notes.join(" · "),
   };
 }
