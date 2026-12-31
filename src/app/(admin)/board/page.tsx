@@ -100,6 +100,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     jpKeyword: i.o.jpKeyword,
     url: i.o.url,
     sku: i.o.sku,
+    money: { revenue: i.o.revenue, cost: i.o.total, estProfit: i.o.estProfit, wTax: i.o.profitTax, tpca: i.o.tpca },
     orderUrl: i.o.orderUrl,
     costLabel: i.o.total ? formatMoney(i.o.total) : "",
     badge,

@@ -116,6 +116,9 @@ export async function savePurchase(_prev: PurchaseResult, form: FormData): Promi
   const key = String(form.get("key") ?? "");
   const url = String(form.get("url") ?? "").trim();
   const sku = String(form.get("sku") ?? "").trim();
+  const costRaw = String(form.get("cost") ?? "").replace(/[¥,\s]/g, "");
+  const cost = costRaw === "" ? null : Number(costRaw);
+  if (cost !== null && (!Number.isFinite(cost) || cost < 0 || cost > 10_000_000)) return { ok: false, message: "Product Cost must be a number of yen." };
   if (!validKey(key)) return { ok: false, message: "Unknown order." };
   if (url && (!/^https?:\/\/\S+$/i.test(url) || url.length > 1000)) return { ok: false, message: "The URL must start with https://" };
   if (sku.length > 100 || /^[=+@-]/.test(sku)) return { ok: false, message: "That ID isn't valid." };
@@ -124,7 +127,7 @@ export async function savePurchase(_prev: PurchaseResult, form: FormData): Promi
   if (!order) return { ok: false, message: "Order not found in the Sold Log." };
   let soldLog: Awaited<ReturnType<typeof writePurchase>>;
   try {
-    soldLog = await writePurchase(order, url, sku);
+    soldLog = await writePurchase(order, url, sku, cost === null ? null : Math.round(cost));
   } catch (e) {
     const status = (e as { response?: { status?: number } }).response?.status;
     return { ok: false, message: status === 403 ? "The site can't edit the Sold Log yet (share it with the site as Editor)." : e instanceof Error ? e.message : "Saving failed." };

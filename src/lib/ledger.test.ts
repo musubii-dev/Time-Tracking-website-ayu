@@ -27,3 +27,15 @@ test("purchase id from a listing URL", () => {
   assert.equal(idFromUrl("https://paypayfleamarket.yahoo.co.jp/item/z536738350"), "z536738350");
   assert.equal(idFromUrl("https://example.com/x"), "");
 });
+
+test("cost preview follows the Sold Log formulas", async () => {
+  const { previewCost } = await import("./costPreview");
+  // Row from the sheet: Revenue ¥19,600, no cost yet, Est. Prfoit ¥15,235, w/Tax ¥17,209, T.P.C.A. ¥13,132.
+  const base = { revenue: 19600, cost: 0, estProfit: 15235, wTax: 17209, tpca: 13132 };
+  const p = previewCost(base, 15000);
+  assert.equal(p.estProfit, 235);
+  assert.equal(p.wTax, 17209 - 13800);
+  assert.equal(Math.round(p.pcr! * 100), 77);
+  assert.equal(p.overBudget, true);
+  assert.equal(previewCost(base, 13132).overBudget, false, "at the budget is fine");
+});
