@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blankRow, ledgerCells } from "./ledger";
+import { blankRow, inUse, ledgerCells } from "./ledger";
 import { idFromUrl } from "./sheets";
 
 const HEAD = ["moved", "Tracking number", "Purchase Date", "SKU", "products_id", "Category", "Keyword", "Identity", "JP Keyword", "Appendix", "Purchase URL", "Sourcing Type", "Receiver", "EC site", "Memo", "Product Cost", "Comment", "In Charged of", "Purchased by", "Prosessor", "Photo URL", "PURL"];
@@ -52,6 +52,8 @@ test("a new purchase goes after the last row in use, never into a set-up row", (
   ];
   assert.equal(blankRow(rows, head), 5);
   assert.equal(blankRow(rows.slice(0, 2), head), 2);
+  assert.ok(inUse(rows[4], head), "a name in Purchased by claims the row");
+  assert.ok(!inUse(rows[5], head) && !inUse(undefined, head));
 });
 
 test("Mercari Shops: 6-character SKU and the Shops EC site", () => {
