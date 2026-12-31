@@ -6,8 +6,9 @@ import { requireAdmin, requireUser } from "@/lib/auth";
 import { sendDiscord } from "@/lib/alerts";
 import { redirect } from "next/navigation";
 import { clearJpCache } from "@/lib/jpPicks";
+import { reportToLedger } from "@/lib/ledger";
 import { MAX_RUN, runJpChecks } from "@/lib/jpRun";
-import { clearOrdersCache, getOrders, orderKey } from "@/lib/sheets";
+import { clearOrdersCache, getOrders, orderKey, writePurchase } from "@/lib/sheets";
 import { ACTOR_COOKIE, DECISIONS, setAssignee, setDecision, type Decision } from "@/lib/sourcing";
 
 /** Staff act as themselves; the shared admin login uses the name picked on the page. */
@@ -105,4 +106,36 @@ export async function refreshJp(): Promise<string> {
   clearOrdersCache();
   revalidatePath("/board");
   return `Refreshed ${new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit" })} JST.`;
+}
+
+export type PurchaseResult = { ok: boolean; message: string } | null;
+
+/** Saves the URL the item was bought from and its id into the Sold Log (Purchase URL and SKU). */
+export async function savePurchase(_prev: PurchaseResult, form: FormData): Promise<PurchaseResult> {
+  await requireUser();
+  const key = String(form.get("key") ?? "");
+  const url = String(form.get("url") ?? "").trim();
+  const sku = String(form.get("sku") ?? "").trim();
+  if (!validKey(key)) return { ok: false, message: "Unknown order." };
+  if (url && (!/^https?:\/\/\S+$/i.test(url) || url.length > 1000)) return { ok: false, message: "The URL must start with https://" };
+  if (sku.length > 100 || /^[=+@-]/.test(sku)) return { ok: false, message: "That ID isn't valid." };
+  const { orders } = await getOrders(true);
+  const order = orders.find((o) => orderKey(o) === key);
+  if (!order) return { ok: false, message: "Order not found in the Sold Log." };
+  let soldLog: Awaited<ReturnType<typeof writePurchase>>;
+  try {
+    soldLog = await writePurchase(order, url, sku);
+  } catch (e) {
+    const status = (e as { response?: { status?: number } }).response?.status;
+    return { ok: false, message: status === 403 ? "The site can't edit the Sold Log yet (share it with the site as Editor)." : e instanceof Error ? e.message : "Saving failed." };
+  }
+  clearOrdersCache();
+  revalidatePath("/board");
+  if (!url) return { ok: true, message: "Saved to the Sold Log." };
+  try {
+    const r = await reportToLedger(soldLog, await actor());
+    return { ok: true, message: `Saved, Sourced ticked, ${r.added ? "added to" : "updated in"} the ledger (row ${r.row}).` };
+  } catch (e) {
+    return { ok: false, message: `Saved to the Sold Log, but the ledger failed: ${e instanceof Error ? e.message : "error"}` };
+  }
 }

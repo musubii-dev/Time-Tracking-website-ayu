@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import type { JpPicks } from "@/lib/jpPicks";
-import { assign, decide } from "./actions";
+import { assign } from "./actions";
 import PhotoPopup from "./PhotoPopup";
+import BoughtForm from "./BoughtForm";
 
 export type CardData = {
   key: string;
@@ -13,6 +13,7 @@ export type CardData = {
   item: string;
   jpKeyword: string;
   url: string | null;
+  sku: string;
   orderUrl: string | null;
   costLabel: string;
   badge?: { label: string; tone: string };
@@ -44,18 +45,8 @@ function Pick({ p, label }: { p: NonNullable<JpPicks["best"]>; label?: string })
   );
 }
 
-const STATUS = [
-  { value: "buy", label: "Buy" },
-  { value: "bid", label: "Bidding" },
-  { value: "waiting", label: "Wait for buyer" },
-  { value: "cancel", label: "Cancel" },
-] as const;
-const LABEL: Record<string, string> = Object.fromEntries(STATUS.map((o) => [o.value, o.label]));
-const TONE: Record<string, string> = { buy: "good", bid: "info", waiting: "warn", cancel: "bad" };
-
-/** One sold item to source, with its In charge and the Buy / Bid / Wait / Cancel decision. */
+/** One sold item to source, with its In charge, best JP pick and where it was bought. */
 export default function SourceCard({ card, people }: { card: CardData; people: string[] }) {
-  const [noteOpen, setNoteOpen] = useState(false);
   const q = encodeURIComponent(card.jpKeyword || card.item);
 
   return (
@@ -117,7 +108,7 @@ export default function SourceCard({ card, people }: { card: CardData; people: s
         {card.costLabel && <span className="muted">{card.costLabel}</span>}
       </div>
       {card.sheetNote && <div className="board-note">Sheet: {card.sheetNote}</div>}
-      {card.note && !noteOpen && <div className="board-note">📝 {card.note}</div>}
+      {card.note && <div className="board-note">📝 {card.note}</div>}
       {card.updatedLabel && <div className="board-note muted">{card.updatedLabel}</div>}
       </div>
       {card.picks ? (
@@ -147,56 +138,7 @@ export default function SourceCard({ card, people }: { card: CardData; people: s
         <div className="pick pick-none muted">No JP check yet</div>
       )}
 
-      <div className="src-act">
-      <div className="src-status">
-        <form action={decide}>
-          <input type="hidden" name="key" value={card.key} />
-          <input type="hidden" name="note" value={card.note} />
-          <select
-            name="decision"
-            className={`src-select ${card.decision ? `tone-${TONE[card.decision]}` : ""}`}
-            aria-label={`Status of ${card.item}`}
-            value={card.fromSheet ? `sheet:${card.decision}` : (card.decision ?? "")}
-            onChange={(e) => {
-              // "sheet:x" is the sheet's own value; choosing it again just keeps following the sheet.
-              if (!e.currentTarget.value.startsWith("sheet:")) e.currentTarget.form?.requestSubmit();
-            }}
-          >
-            <option value="">To decide</option>
-            {card.fromSheet && card.decision && <option value={`sheet:${card.decision}`}>{LABEL[card.decision]} (sheet)</option>}
-            {STATUS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </form>
-        <button
-          type="button"
-          className={`src-note-btn ${card.note ? "on" : ""}`}
-          onClick={() => setNoteOpen((v) => !v)}
-          aria-label={card.note ? "Edit note" : "Add note"}
-          title={card.note ? "Edit note" : "Add note"}
-        >
-          📝
-        </button>
-      </div>
-      {noteOpen && (
-        <form action={decide} className="src-note-form" onSubmit={() => setNoteOpen(false)}>
-          <input type="hidden" name="key" value={card.key} />
-          <input type="hidden" name="decision" value={card.fromSheet ? "" : (card.decision ?? "")} />
-          <input
-            className="input"
-            name="note"
-            defaultValue={card.note}
-            maxLength={500}
-            placeholder="e.g. asked buyer about colour, 12/14"
-            autoFocus
-          />
-          <button className="btn sm">Save</button>
-        </form>
-      )}
-      </div>
+      <BoughtForm orderKey={card.key} url={card.url ?? ""} sku={card.sku} item={card.item} />
     </li>
   );
 }

@@ -21,6 +21,7 @@ export type Order = {
   shipBy: string | null; // ship-by deadline, YYYY-MM-DD
   ebayItemId: string;
   jpKeyword: string;
+  sku: string; // purchase id from the SKU cell (m123…, z123…); empty when the cell holds a note
   sheetNote: string; // note typed in the SKU or Purchase Date cell, e.g. "ask to cancel"
   comment: string;
   sourcingType: string; // "Dropship", "Label Only", "Stocked"…
@@ -202,6 +203,7 @@ export function toOrders(rows: string[][], fields: Field[]): Order[] {
       shipBy: toDateKey(get("shipBy")),
       ebayItemId: get("ebayItemId"),
       jpKeyword: get("jpItem"),
+      sku: isNoteText(get("sku")) ? "" : get("sku"),
       sheetNote: [purchaseRaw && !toDateKey(purchaseRaw) ? purchaseRaw : "", isNoteText(get("sku")) ? get("sku") : ""]
         .filter(Boolean)
         .join(" · "),
@@ -268,6 +270,76 @@ async function fetchSheet(): Promise<Order[]> {
   const height = Math.max(0, ...columns.map((c) => c.length));
   const rows = Array.from({ length: height }, (_, r) => columns.map((c) => c[r] ?? ""));
   return toOrders(rows, fields);
+}
+
+/** Purchase id from a listing URL: Mercari m…, Mercari Shops product id, Yahoo auction id, PayPay z…, Amazon ASIN. */
+export function idFromUrl(url: string): string {
+  const u = url.trim();
+  const m =
+    u.match(/jp\.mercari\.com\/item\/(m\d+)/i) ??
+    u.match(/mercari\.com\/shops\/product\/([A-Za-z0-9]+)/i) ??
+    u.match(/paypayfleamarket\.yahoo\.co\.jp\/item\/(z\d+)/i) ??
+    u.match(/auctions?\.yahoo\.co\.jp\/(?:jp\/)?auction\/([a-z]?\d+)/i) ??
+    u.match(/amazon\.co\.jp\/(?:.*\/)?(?:dp|gp\/product)\/([A-Z0-9]{10})/i) ??
+    u.match(/fril\.jp\/([0-9a-f]{20,})/i);
+  return m?.[1] ?? "";
+}
+
+/**
+ * Writes the Purchase URL and SKU (purchase id) of one order into the Sold Log.
+ * Finds the row by Order Number + eBay Item Id. Values are written RAW, so nothing typed becomes a formula.
+ */
+export async function writePurchase(
+  o: Pick<Order, "orderId" | "ebayItemId">,
+  url: string,
+  sku: string,
+): Promise<Record<string, string | number | boolean>> {
+  const creds = credentials();
+  const sheetId = process.env.GOOGLE_SHEET_ID;
+  if (!creds || !sheetId) throw new Error("The Sold Log is not connected.");
+  const tab = process.env.GOOGLE_SHEET_TAB || "orders";
+  const quoted = `'${tab.replace(/'/g, "''")}'`;
+  const jwt = new JWT({ email: creds.client_email, key: creds.private_key, scopes: ["https://www.googleapis.com/auth/spreadsheets"] });
+  const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}`;
+  const top = await jwt.request<{ values?: string[][] }>({ url: `${base}/values/${encodeURIComponent(`${quoted}!A1:ZZ6`)}` });
+  const found = findColumns(top.data.values ?? []);
+  const { orderId: oc, ebayItemId: ic, url: uc, sku: sc, sourced: dc } = found?.cols ?? {};
+  if (!found || oc === undefined || ic === undefined || uc === undefined || sc === undefined) {
+    throw new Error('The Sold Log needs "Order Number", "eBay Item Id", "Purchase URL" and "SKU" columns.');
+  }
+  const first = found.headerRow + 2;
+  const params = new URLSearchParams({ majorDimension: "COLUMNS" });
+  params.append("ranges", `${quoted}!${colLetter(oc)}${first}:${colLetter(oc)}`);
+  params.append("ranges", `${quoted}!${colLetter(ic)}${first}:${colLetter(ic)}`);
+  const res = await jwt.request<{ valueRanges?: { values?: string[][] }[] }>({ url: `${base}/values:batchGet?${params}` });
+  const [ids = [], items = []] = (res.data.valueRanges ?? []).map((vr) => vr.values?.[0] ?? []);
+  const rows = ids.flatMap((v, i) => (clean(v) === o.orderId && clean(items[i]) === o.ebayItemId ? [first + i] : []));
+  if (rows.length !== 1) throw new Error(rows.length ? "This order is on several rows; edit it in the sheet." : "Order not found in the Sold Log.");
+  const row = rows[0];
+  await jwt.request({
+    url: `${base}/values:batchUpdate`,
+    method: "POST",
+    data: {
+      valueInputOption: "RAW",
+      data: [
+        { range: `${quoted}!${colLetter(uc)}${row}`, values: [[url]] },
+        { range: `${quoted}!${colLetter(sc)}${row}`, values: [[sku]] },
+        // Bought: tick "Sourced". A cleared URL leaves the tick as it is.
+        ...(url && dc !== undefined ? [{ range: `${quoted}!${colLetter(dc)}${row}`, values: [[true]] }] : []),
+      ],
+    },
+  });
+  cache = null;
+  // The whole row after the write, by header name, with plain numbers and date serials (for the ledger copy).
+  const [head, line] = await Promise.all(
+    [found.headerRow + 1, row].map(async (r) => {
+      const res = await jwt.request<{ values?: (string | number | boolean)[][] }>({
+        url: `${base}/values/${encodeURIComponent(`${quoted}!A${r}:ZZ${r}`)}?valueRenderOption=UNFORMATTED_VALUE`,
+      });
+      return res.data.values?.[0] ?? [];
+    }),
+  );
+  return Object.fromEntries(head.map((h, i) => [String(h).trim(), line[i] ?? ""]));
 }
 
 export async function getOrders(force = false): Promise<OrdersResult> {
@@ -345,6 +417,7 @@ function demoOrders(): Order[] {
       shipBy: status === "Stocked" || status === "Labeled" || status === "Purchased" ? sold.toISOString().slice(0, 10) : null,
       ebayItemId: String(386000000000 + Math.floor(rand() * 999999999)),
       jpKeyword: item.split(" - ")[0],
+      sku: "",
       sheetNote:
         status === "To buy" && i % 3 === 0
           ? ["ask to cancel - hard to source", "waiting buyer answer", "bid on Yahoo"][Math.floor((i % 9) / 3)]
