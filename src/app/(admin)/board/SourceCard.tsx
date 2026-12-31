@@ -1,6 +1,7 @@
 "use client";
 
 import type { JpPicks } from "@/lib/jpPicks";
+import type { CostBase } from "@/lib/costPreview";
 import { assign } from "./actions";
 import PhotoPopup from "./PhotoPopup";
 import BoughtForm from "./BoughtForm";
@@ -14,6 +15,7 @@ export type CardData = {
   jpKeyword: string;
   url: string | null;
   sku: string;
+  money: CostBase;
   orderUrl: string | null;
   costLabel: string;
   badge?: { label: string; tone: string };
@@ -138,7 +140,7 @@ export default function SourceCard({ card, people }: { card: CardData; people: s
         <div className="pick pick-none muted">No JP check yet</div>
       )}
 
-      <BoughtForm orderKey={card.key} url={card.url ?? ""} sku={card.sku} item={card.item} />
+      <BoughtForm orderKey={card.key} url={card.url ?? ""} sku={card.sku} item={card.item} money={card.money} />
     </li>
   );
 }

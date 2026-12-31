@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { previewCost, type CostBase } from "@/lib/costPreview";
 import { savePurchase } from "./actions";
 
 /** Mirrors idFromUrl in lib/sheets.ts (that file is server-only). */
@@ -17,11 +18,29 @@ function idFromUrl(url: string): string {
 }
 
 /** Where the item was bought: the listing URL and its id, saved into the Sold Log (Purchase URL, SKU). */
-export default function BoughtForm({ orderKey, url, sku, item }: { orderKey: string; url: string; sku: string; item: string }) {
+const yen = (n: number) => `${n < 0 ? "-" : ""}¥${Math.abs(n).toLocaleString("en-US")}`;
+
+export default function BoughtForm({
+  orderKey,
+  url,
+  sku,
+  item,
+  money,
+}: {
+  orderKey: string;
+  url: string;
+  sku: string;
+  item: string;
+  money: CostBase;
+}) {
   const [state, action, pending] = useActionState(savePurchase, null);
   const [u, setU] = useState(url);
   const [id, setId] = useState(sku);
-  const changed = u !== url || id !== sku;
+  const cost0 = money.cost ? String(money.cost) : "";
+  const [cost, setCost] = useState(cost0);
+  const changed = u !== url || id !== sku || cost !== cost0;
+  const typed = Number(cost.replace(/[¥,\s]/g, ""));
+  const p = cost.trim() && Number.isFinite(typed) ? previewCost(money, typed) : null;
   return (
     <form action={action} className="bought">
       <input type="hidden" name="key" value={orderKey} />
@@ -46,6 +65,47 @@ export default function BoughtForm({ orderKey, url, sku, item }: { orderKey: str
         <span>ID (SKU)</span>
         <input className="input" name="sku" value={id} maxLength={100} placeholder="fills from the URL" aria-label={`Purchase ID for ${item}`} onChange={(e) => setId(e.currentTarget.value)} />
       </label>
+      <label>
+        <span>Product Cost</span>
+        <input
+          className="input"
+          name="cost"
+          inputMode="numeric"
+          value={cost}
+          placeholder={money.tpca ? `budget ${yen(money.tpca)}` : "¥"}
+          aria-label={`Product Cost for ${item}`}
+          onChange={(e) => setCost(e.currentTarget.value)}
+        />
+      </label>
+      <dl className="money">
+        {money.tpca > 0 && (
+          <div className={p?.overBudget ? "bad" : ""}>
+            <dt title="T.P.C.A.: Revenue × 67%">Budget</dt>
+            <dd>{yen(Math.round(money.tpca))}</dd>
+          </div>
+        )}
+        {p && (
+          <>
+            {p.pcr !== null && (
+              <div className={p.overBudget ? "bad" : "good"}>
+                <dt>P.C.R.</dt>
+                <dd>{Math.round(p.pcr * 100)}%</dd>
+              </div>
+            )}
+            <div className={p.estProfit < 0 ? "bad" : "good"}>
+              <dt>Est. Profit</dt>
+              <dd>{yen(p.estProfit)}</dd>
+            </div>
+            <div className={p.wTax < 0 ? "bad" : "good"}>
+              <dt>w/Tax</dt>
+              <dd>{yen(p.wTax)}</dd>
+            </div>
+          </>
+        )}
+      </dl>
+      {p && (p.overBudget || p.estProfit < 0) && (
+        <p className="bought-msg bad">{p.estProfit < 0 ? "Losing money at this price." : "Over the budget (T.P.C.A.)."}</p>
+      )}
       <div className="bought-foot">
         {u && /^https?:\/\//.test(u) && (
           <a href={u} target="_blank" rel="noreferrer">

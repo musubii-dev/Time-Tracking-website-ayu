@@ -29,6 +29,8 @@ export type Order = {
   profit: number; // JPY, from the sheet
   profitTax: number; // JPY, profit with the tax refund ("w/Tax")
   estShip: number; // JPY, "Est. Ship fee"
+  estProfit: number; // JPY, "Est. Prfoit" (uses the Est. Ship fee)
+  tpca: number; // JPY, T.P.C.A.: the most to pay
 };
 
 /** Stable id for one row: an order can hold several items. */
@@ -94,6 +96,8 @@ const FIELDS = {
   profit: ["profit"],
   profitTax: ["w tax"],
   estShip: ["est ship fee"],
+  estProfit: ["est prfoit", "est profit"], // the sheet spells it "Est. Prfoit"
+  tpca: ["t p c a"], // T.P.C.A.: Revenue × the target cost rate (AQ2, 67%)
 } as const;
 type Field = keyof typeof FIELDS;
 
@@ -213,6 +217,8 @@ export function toOrders(rows: string[][], fields: Field[]): Order[] {
       profit: toNumber(get("profit")),
       profitTax: toNumber(get("profitTax")),
       estShip: toNumber(get("estShip")),
+      estProfit: toNumber(get("estProfit")),
+      tpca: toNumber(get("tpca")),
     });
   }
   return out.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || b.orderId.localeCompare(a.orderId));
@@ -293,6 +299,7 @@ export async function writePurchase(
   o: Pick<Order, "orderId" | "ebayItemId">,
   url: string,
   sku: string,
+  cost: number | null = null, // Product Cost; null leaves the cell as it is
 ): Promise<Record<string, string | number | boolean>> {
   const creds = credentials();
   const sheetId = process.env.GOOGLE_SHEET_ID;
@@ -303,7 +310,7 @@ export async function writePurchase(
   const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}`;
   const top = await jwt.request<{ values?: string[][] }>({ url: `${base}/values/${encodeURIComponent(`${quoted}!A1:ZZ6`)}` });
   const found = findColumns(top.data.values ?? []);
-  const { orderId: oc, ebayItemId: ic, url: uc, sku: sc, sourced: dc } = found?.cols ?? {};
+  const { orderId: oc, ebayItemId: ic, url: uc, sku: sc, sourced: dc, cost: pc } = found?.cols ?? {};
   if (!found || oc === undefined || ic === undefined || uc === undefined || sc === undefined) {
     throw new Error('The Sold Log needs "Order Number", "eBay Item Id", "Purchase URL" and "SKU" columns.');
   }
@@ -326,6 +333,7 @@ export async function writePurchase(
         { range: `${quoted}!${colLetter(sc)}${row}`, values: [[sku]] },
         // Bought: tick "Sourced". A cleared URL leaves the tick as it is.
         ...(url && dc !== undefined ? [{ range: `${quoted}!${colLetter(dc)}${row}`, values: [[true]] }] : []),
+        ...(cost !== null && pc !== undefined ? [{ range: `${quoted}!${colLetter(pc)}${row}`, values: [[cost]] }] : []),
       ],
     },
   });
@@ -428,6 +436,8 @@ function demoOrders(): Order[] {
       profit: Math.round(price * 0.25),
       profitTax: Math.round(price * 0.32),
       estShip: 1797,
+      estProfit: 0,
+      tpca: 0,
     });
   }
   return orders.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
