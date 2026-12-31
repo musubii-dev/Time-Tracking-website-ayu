@@ -21,6 +21,13 @@ test("titles match the keyword across width, case and hyphens; accessories are l
   const so = titleMatcher("すーぱーそに子 スペースポリス -ブラック");
   assert.ok(!so("すーぱーそに子 フィギュア スペースポリス ~ブラック&ブルーver.~ 未開封"), "excluded word");
   assert.ok(so("すーぱーそに子 スペースポリスver. フィギュア タイトー"));
+  const oce = titleMatcher("OCW-S100 -m55968727547");
+  assert.ok(oce("CASIO OCEANUS オシアナス OCW-S100-1AJF 腕時計"), "model with its suffix");
+  assert.ok(!oce("【良品】 CASIOカシオ OCEANUS Manta OCW-S1000"), "S100 is not S1000");
+  assert.ok(!oce("No674□OCW-S100☆新品カシオ 裏フタパッキン・Oリング"), "case-back gasket");
+  assert.ok(!oce("【カシオ製】OCW-S1000,OCW-S1100用アジャストコマ"), "band links");
+  assert.ok(!oce("CASIO OCEANUS OCW-S100-1AJF", "https://jp.mercari.com/item/m55968727547"), "excluded by listing id");
+  assert.ok(titleMatcher("OCW-S100-1AJF")("カシオ OCW S100 1AJF"), "spaces instead of hyphens");
   const sp = titleMatcher("スノーピーク ST-032FW");
   assert.ok(!sp("スノーピーク 焚火台L フローガ L ST-032FW ペレット用　ロストル"), "grate for the fire pit is not the fire pit");
   assert.ok(sp("スノーピーク フローガ L ST-032FW 新品未使用"));
