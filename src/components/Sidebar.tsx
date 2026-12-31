@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/app/login/actions";
+import Logo from "@/components/Logo";
 
 const icons = {
   board: <path d="M3 3h5v18H3zM10 3h5v12h-5zM17 3h4v8h-4z" />,
@@ -54,7 +55,7 @@ export default function Sidebar({ user }: { user: { name: string; admin: boolean
   return (
     <aside className="sidebar">
       <Link href="/board" className="brand">
-        <span className="brand-mark">◆</span>
+        <Logo />
         Purchase Hub
       </Link>
       <nav className="nav" aria-label="Main">
