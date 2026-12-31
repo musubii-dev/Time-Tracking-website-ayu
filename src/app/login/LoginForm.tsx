@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useState } from "react";
 import { login } from "./actions";
+import Logo from "@/components/Logo";
 
 export default function LoginForm({ next, staff }: { next: string; staff: { id: number; name: string }[] }) {
   const [error, action, pending] = useActionState(login, null);
@@ -18,7 +19,7 @@ export default function LoginForm({ next, staff }: { next: string; staff: { id: 
       }}
     >
       <div className="brand" style={{ padding: 0 }}>
-        <span className="brand-mark">◆</span> Purchase Hub
+        <Logo /> Purchase Hub
       </div>
       <nav className="view-tabs" aria-label="Sign in as">
         <button type="button" aria-current={mode === "staff" ? "page" : undefined} onClick={() => setMode("staff")}>
