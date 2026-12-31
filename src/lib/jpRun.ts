@@ -33,8 +33,10 @@ export async function checkOrder(o: Order, keywordOverride?: string): Promise<Ch
   const newOnly = /-\s*new\b|新品|未開封/i.test(o.item);
   const notes: string[] = [];
   let { found, errors } = await searchJapan(keyword, Math.max(maxBuy, 0));
-  const words = keyword.split(/\s+/);
-  const shorter = words.slice(0, -1).join(" ");
+  // Drop the last search word, keep the "-word" exclusions.
+  const all = keyword.split(/\s+/);
+  const words = all.filter((w) => !w.startsWith("-"));
+  const shorter = [...words.slice(0, -1), ...all.filter((w) => w.startsWith("-"))].join(" ");
   // Retry without the last word only while a model number is left; "スノーピーク" alone matches stickers.
   if (found.length === 0 && words.length > 1 && /\d/.test(shorter)) {
     ({ found, errors } = await searchJapan(shorter, Math.max(maxBuy, 0)));

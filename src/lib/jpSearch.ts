@@ -47,9 +47,18 @@ export function squash(s: string): string {
 }
 
 /** A title matches when it holds every word of the keyword (model numbers first; ignoring spacing and width). */
+/** Keyword words starting with "-" are exclusions: "スペースポリス -ブラック" leaves out the Black & Blue version. */
+export function splitKeyword(keyword: string): { search: string; exclude: string[] } {
+  const parts = keyword.normalize("NFKC").split(/\s+/).filter(Boolean);
+  return {
+    search: parts.filter((w) => !w.startsWith("-")).join(" "),
+    exclude: parts.filter((w) => w.startsWith("-") && w.length > 1).map((w) => squash(w.slice(1))).filter(Boolean),
+  };
+}
+
 export function titleMatcher(keyword: string): (title: string) => boolean {
-  const words = keyword
-    .normalize("NFKC")
+  const { search, exclude } = splitKeyword(keyword);
+  const words = search
     .split(/\s+/)
     .map(squash)
     .filter((w) => w.length >= 2);
@@ -60,6 +69,7 @@ export function titleMatcher(keyword: string): (title: string) => boolean {
     return (
       words.length > 0 &&
       words.every((w) => t.includes(w)) &&
+      !exclude.some((w) => t.includes(w)) &&
       !NOT_THE_ITEM.test(raw) &&
       !PART_ONLY.test(raw) &&
       (wantsCompilation || !COMPILATION.test(raw))
@@ -261,7 +271,8 @@ export function rankFound(found: Found[], opts: { newOnly: boolean }): Found[] {
 export async function searchJapan(keyword: string, max: number): Promise<{ found: Found[]; errors: string[] }> {
   const match = titleMatcher(keyword);
   const errors: string[] = [];
-  const settled = await Promise.allSettled([searchMercari(keyword, max), searchYahoo(keyword, max)]);
+  const { search } = splitKeyword(keyword);
+  const settled = await Promise.allSettled([searchMercari(search, max), searchYahoo(search, max)]);
   const found: Found[] = [];
   for (const s of settled) {
     if (s.status === "fulfilled") found.push(...s.value.filter((f) => match(f.title)));
